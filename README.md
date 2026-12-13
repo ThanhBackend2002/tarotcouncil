@@ -14,7 +14,10 @@ Kế hoạch: [plancouncil-a1654060-v3.md](plancouncil-a1654060-v3.md) · [upgra
 | M2 | Trải 3/5 lá, 1–4 thầy bói + Trưởng thầy, `DeckFan`, `ReadingRoom`, Nhật ký + FTS5, khôi phục sau crash, `verify_reading` | ✅ |
 | M3 | Celtic Cross, hiệu ứng tráo / lật | ✅ |
 | M4 | Nâng dependency (TS 7, motion 15, reqwest 0.13, keyring 4, rand 0.10, edition 2024…), CI `verify` 3 OS, Dependabot — [plan v4](upgrade-plan-v4.md) | ✅ (chờ CI chạy lần đầu) |
-| M5 | Cảnh báo `http://` trên UI, test frontend (12 → 37), rà a11y quạt bài / hội thoại | 🟡 phần code xong — còn `support.json` và review 156 nghĩa (việc của người) |
+| M5 | Cảnh báo `http://` trên UI, test frontend, rà a11y quạt bài / hội thoại | 🟡 phần code xong — còn `support.json` và review 156 nghĩa (việc của người) |
+| M6 | Lá của ngày, thống kê Nhật ký, xuất Markdown | ✅ |
+| M7 | Hỏi tiếp tối đa 3 câu (qua cổng an toàn + hậu kiểm) | ✅ |
+| M8 | Bản 0.2.0: version, [CHANGELOG](CHANGELOG.md), hướng dẫn ký số / cập nhật tự động | 🟡 chưa phát hành — chờ M5 (việc của người) và chứng chỉ ký số |
 
 **Khác plan (đã thống nhất):** dùng ảnh Rider–Waite–Smith 1909 (public domain) thay cho lá pixel-art tự sinh —
 nên không có bước "22 sprite Major"; thêm 2 kiểu trải 5 lá (Tình cảm, Công việc).
@@ -56,6 +59,25 @@ npm run build:win      # hoặc build:mac / build:linux
 
 > Windows: nếu `vitest` báo `Cannot read properties of undefined (reading 'config')`, terminal đang ở đường dẫn
 > ổ đĩa chữ thường (`c:\…`). Mở lại terminal ở `C:\…` rồi chạy lại.
+
+## Phát hành
+
+Bản 0.2.0 **chưa được phát hành**: cần `support.json` có mục đã xác minh và review 156 nghĩa xong (xem dưới).
+Khi đủ điều kiện: push tag `v0.2.0` → workflow `Build apps` dựng bộ cài cho 3 OS (mục Artifacts).
+
+Các bước cần chứng chỉ / khoá của chủ dự án (không commit vào repo, đặt trong GitHub Secrets):
+
+- **macOS — ký số + notarize** (theo [tài liệu Tauri v2](https://v2.tauri.app/distribute/sign/macos/)): cần tài khoản
+  Apple Developer. Đặt `APPLE_CERTIFICATE` (file `.p12` dạng base64), `APPLE_CERTIFICATE_PASSWORD`,
+  `APPLE_SIGNING_IDENTITY`, cùng `APPLE_ID` + `APPLE_PASSWORD` (app-specific password) + `APPLE_TEAM_ID`, rồi truyền
+  vào bước build của job macOS trong `build.yml`. Chưa có thì bản `.dmg` chưa ký: người dùng mở bằng chuột phải › Open.
+- **Windows — ký số**: cần chứng chỉ code signing; cấu hình `bundle.windows` trong `tauri.conf.json`
+  ([tài liệu](https://v2.tauri.app/distribute/sign/windows/)). Chưa có thì SmartScreen sẽ cảnh báo khi cài.
+- **Cập nhật tự động** ([plugin updater](https://v2.tauri.app/plugin/updater/)): tạo cặp khoá bằng
+  `npm run tauri signer generate -- -w ~/.tauri/tarotcouncil.key` (giữ khoá riêng ngoài repo), đặt
+  `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` trong Secrets, thêm `tauri-plugin-updater`, khoá
+  công khai + endpoint GitHub Releases vào `tauri.conf.json`, `bundle.createUpdaterArtifacts: true`. Theo plan v4: người
+  dùng tự bấm cập nhật, không cài ngầm. Chưa tích hợp vì cần khoá của chủ dự án.
 
 ## Việc cần người làm
 

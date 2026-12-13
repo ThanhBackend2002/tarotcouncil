@@ -130,3 +130,24 @@ shared crate `llm_core`, bộ bài khác (Thoth, Lenormand), chat nhiều lượ
 | M8 phát hành | S–M (phụ thuộc chứng chỉ) | M5 + M7 |
 
 M5 và M6 có thể làm song song sau M4. Hai việc của người trong M5 nên bắt đầu ngay vì chúng chặn M8.
+
+## 9. Tiến độ và chỗ lệch plan (cập nhật 2026-12-13)
+
+| Milestone | Trạng thái |
+|---|---|
+| M4 | Xong. Cả 9 lô nâng được, không lô nào phải hoãn. `rust-version` lên 1.94 (yêu cầu của `tauri-plugin-dialog` ở M6). Chờ CI chạy lần đầu trên Windows/Linux |
+| M5 | Phần code xong. Còn `support.json` và review 156 nghĩa (việc của người). Không tách file lớn (không chạm tới) |
+| M6 | Xong |
+| M7 | Xong |
+| M8 | Version 0.2.0 + CHANGELOG + hướng dẫn trong README › Phát hành. Chưa tag: chờ M5 và chứng chỉ ký số. Chưa tích hợp updater (cần khoá của chủ dự án) |
+
+**Lệch plan:**
+- **Thống kê (M6):** tính ở frontend từ `list_readings` (≤1000 lượt gần nhất) thay vì command `journal_stats` riêng.
+  Dữ liệu tóm tắt đã đủ (lá, chiều, kiểu trải, ngày), không cần đọc lại file từng lượt.
+- **Lá của ngày (M6):** vẫn có `synthesis`, nhưng dựng từ lời của thầy bói duy nhất (không gọi Trưởng thầy) — để giữ
+  disclaimer bắt buộc và tóm tắt Nhật ký mà không cần đổi UI/FTS.
+- **Xuất Markdown (M6):** Rust mở hộp thoại lưu và tự ghi file; webview vẫn không có quyền dialog/fs.
+- **Hỏi tiếp (M7):** `ask_followup` chạy đồng bộ trong command thay vì đi qua `reading-event` với `attempt_id` riêng.
+  Chỉ có 1 lời gọi (cộng tối đa 1 lần sửa), không stream, không có tiến trình cần đồng bộ — đơn giản hơn mà vẫn giữ
+  bất biến "chỉ công bố sau cổng an toàn". Người trả lời lá của ngày là thầy bói duy nhất (không có Trưởng thầy).
+- **Schema:** nâng `schema_version` 1 → 2 một lần cho cả `kind` (M6) và `followups` (M7).
