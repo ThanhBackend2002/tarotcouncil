@@ -10,6 +10,7 @@ const ipc = vi.hoisted(() => ({
   cancel: vi.fn(),
   get: vi.fn(),
   daily: vi.fn(),
+  askFollowup: vi.fn(),
 }));
 
 vi.mock("../lib/ipc", async (orig) => ({ ...(await orig<typeof import("../lib/ipc")>()), readingIpc: ipc }));
@@ -195,5 +196,47 @@ describe("daily", () => {
     await useReading.getState().daily();
     expect(ipc.interpret).not.toHaveBeenCalled();
     expect(useToast.getState().toasts).toHaveLength(1);
+  });
+});
+
+describe("followup", () => {
+  const fu = { question: "Còn nhà?", answer: "Kiên nhẫn.", disclaimer: "Giải trí.", warnings: [], created_at: "" };
+
+  it("có lời đáp → cập nhật bản ghi, trả true", async () => {
+    useReading.setState({ reading: reading({ status: "done" }), phase: "done" });
+    ipc.askFollowup.mockResolvedValue({ reading: reading({ status: "done", followups: [fu] }) });
+    expect(await useReading.getState().followup("Còn nhà?")).toBe(true);
+    expect(useReading.getState().reading?.followups).toHaveLength(1);
+    expect(useReading.getState().askingFollowup).toBe(false);
+  });
+
+  it("câu hỏi tự hại → SupportScreen blocked; lời đáp bị chặn → crisis", async () => {
+    useReading.setState({ reading: reading({ status: "done" }), phase: "done" });
+    ipc.askFollowup.mockResolvedValueOnce({ blocked: "self_harm" });
+    expect(await useReading.getState().followup("…")).toBe(false);
+    expect(useUi.getState().support).toBe("blocked");
+    ipc.askFollowup.mockResolvedValueOnce({ blocked: "crisis" });
+    await useReading.getState().followup("…");
+    expect(useUi.getState().support).toBe("crisis");
+    expect(useReading.getState().reading?.followups).toEqual([]);
+  });
+
+  it("đã chuyển sang lượt khác trong lúc chờ → không ghi đè", async () => {
+    useReading.setState({ reading: reading({ status: "done" }), phase: "done" });
+    let release!: (v: unknown) => void;
+    ipc.askFollowup.mockReturnValue(new Promise((ok) => (release = ok)));
+    const p = useReading.getState().followup("Còn nhà?");
+    useReading.setState({ reading: reading({ id: "r2" }) });
+    release({ reading: reading({ status: "done", followups: [fu] }) });
+    await p;
+    expect(useReading.getState().reading?.id).toBe("r2");
+  });
+
+  it("lỗi provider → toast, không khoá", async () => {
+    useReading.setState({ reading: reading({ status: "done" }), phase: "done" });
+    ipc.askFollowup.mockRejectedValue({ kind: "invalid", message: "Lỗi provider: 500" });
+    expect(await useReading.getState().followup("Còn nhà?")).toBe(false);
+    expect(useToast.getState().toasts).toHaveLength(1);
+    expect(useReading.getState().askingFollowup).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ import type {
   AppConfig,
   CreateReadingResult,
   DailyResult,
+  FollowUpResult,
   Deck,
   DrawResult,
   Reading,
@@ -103,6 +104,7 @@ export const readingIpc = {
   create: (question: string, spreadId: string, readerIds: RoleId[]) =>
     call<CreateReadingResult>("create_reading", { question, spread_id: spreadId, reader_ids: readerIds }),
   daily: () => call<DailyResult>("daily_reading"),
+  askFollowup: (readingId: string, question: string) => call<FollowUpResult>("ask_followup", { reading_id: readingId, question }),
   draw: (readingId: string, fanIndex: number) => call<DrawResult>("draw_card", { reading_id: readingId, fan_index: fanIndex }),
   autoDraw: (readingId: string) => call<Reading>("auto_draw", { reading_id: readingId }),
   reshuffle: (readingId: string) => call<Reading>("reshuffle_reading", { reading_id: readingId }),

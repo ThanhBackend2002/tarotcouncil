@@ -26,9 +26,10 @@ use crate::journal::Journal;
 use crate::llm_client::{ChatMessage, LlmClient, LlmError, Usage};
 use crate::models::CallUsage;
 use crate::prompts;
-use crate::reading::{ReaderResult, Reading, ReadingKind, ReadingStatus};
+use crate::reading::{FollowUp, ReaderResult, Reading, ReadingKind, ReadingStatus};
 use crate::spreads::{self, Spread};
-use crate::validate::{self, ReaderOutput, Synthesis};
+use crate::safety::Category;
+use crate::validate::{self, FollowUpOutput, ReaderOutput, Synthesis};
 
 /// Ước lượng output mỗi lần gọi (token) — dùng cho giới hạn mềm khi provider không trả usage.
 const EST_OUTPUT_TOKENS: u64 = 900;
@@ -416,6 +417,94 @@ pub async fn run(job: Job, svc: Services) {
     }
 }
 
+pub enum FollowUpOutcome {
+    /// Lời đáp đã được thêm vào `reading.followups` (chưa ghi — người gọi ghi).
+    Answered,
+    /// Cổng an toàn chặn lời đáp: KHÔNG thêm gì; UI mở SupportScreen.
+    Crisis,
+    Failed(String),
+    Cancelled,
+}
+
+/// M7 — 1 câu hỏi tiếp, chạy đồng bộ trong command (không stream, 1 lời gọi + tối đa 1 lần sửa).
+/// `question`/`flags` lấy từ `table::check_followup` (đã lọc tự hại). Lời đáp chỉ được thêm khi qua
+/// cổng an toàn + hậu kiểm. Usage của lời gọi luôn được ghi vào `reading.calls` (kể cả khi bị chặn).
+pub async fn followup(
+    llm: &LlmClient,
+    cfg: &AppConfig,
+    reading: &mut Reading,
+    question: &str,
+    flags: &[Category],
+    cancel: &CancellationToken,
+) -> FollowUpOutcome {
+    let Some(spread) = spreads::get(&reading.spread_id) else {
+        return FollowUpOutcome::Failed("Kiểu trải không còn tồn tại".into());
+    };
+    let Some(responder) = cfg.role(reading.followup_responder()).cloned() else {
+        return FollowUpOutcome::Failed("Người trả lời không còn trong cấu hình".into());
+    };
+    let base = {
+        let pairs: Vec<(&RoleDef, &ReaderResult)> =
+            reading.outputs.iter().filter(|o| o.output.is_some()).filter_map(|o| cfg.role(&o.reader_id).map(|r| (r, o))).collect();
+        prompts::followup_messages(
+            &responder,
+            spread,
+            &reading.question,
+            &reading.draws,
+            deck(),
+            flags,
+            &pairs,
+            reading.synthesis.as_ref(),
+            &reading.followups,
+            question,
+        )
+    };
+    let ledger = Ledger { budget: BudgetLedger::new(cfg.tarot.max_total_tokens), calls: Mutex::new(Vec::new()), base: reading.calls.len() as u32 };
+    let mut msgs = base.clone();
+    let mut outcome = FollowUpOutcome::Failed("Không có lời đáp".into());
+    for attempt in 0..2 {
+        let kind = if attempt == 0 { "followup" } else { "followup_retry" };
+        let (o, raw) = match call_json::<FollowUpOutput>(llm, cfg, &responder, &msgs, kind, &ledger, cancel).await {
+            Ok(v) => v,
+            Err(Ok(reason)) => {
+                outcome = FollowUpOutcome::Failed(reason);
+                break;
+            }
+            Err(Err(())) => {
+                outcome = FollowUpOutcome::Cancelled;
+                break;
+            }
+        };
+        if validate::is_crisis(o.crisis, &o.answer) {
+            outcome = FollowUpOutcome::Crisis;
+            break;
+        }
+        match validate::check_followup(&o) {
+            Ok(()) => {
+                let warnings = validate::foreign_cards(&o.answer, &reading.draws, deck())
+                    .into_iter()
+                    .map(|id| format!("Nhắc tới lá ngoài lượt bốc: {}", deck().by_id(&id).map_or(id.clone(), |c| c.name_vi.clone())))
+                    .collect();
+                reading.followups.push(FollowUp {
+                    question: question.to_owned(),
+                    answer: o.answer.trim().to_owned(),
+                    disclaimer: prompts::final_disclaimer("", flags),
+                    warnings,
+                    created_at: Utc::now(),
+                });
+                outcome = FollowUpOutcome::Answered;
+                break;
+            }
+            Err(errs) if attempt == 0 => msgs = prompts::correction(&base, &raw, &errs),
+            Err(errs) => outcome = FollowUpOutcome::Failed(format!("Lời đáp không qua hậu kiểm: {}", errs.join("; "))),
+        }
+    }
+    reading.calls.extend(ledger.calls.lock().unwrap_or_else(|e| e.into_inner()).drain(..));
+    reading.usage = total_usage(reading);
+    reading.updated_at = Utc::now();
+    outcome
+}
+
 fn total_usage(r: &Reading) -> crate::models::TokenUsage {
     let mut u = crate::models::TokenUsage::default();
     for c in &r.calls {
@@ -532,6 +621,54 @@ mod tests {
         assert_eq!(t.last().unwrap(), "reading_done");
         let done = t.iter().position(|x| x == "synthesis_done").unwrap();
         assert!(t[..done].contains(&"reader_done".to_string()));
+    }
+
+    /// Lượt đọc đã `done`, provider trả lời câu hỏi tiếp bằng `answer`.
+    async fn done_world(answer: impl Fn() -> MockResp + Send + Sync + 'static) -> World {
+        let answer = Arc::new(answer);
+        let mut w = world(&[CLASSIC_READER], counted(move |_, b| {
+            if b["messages"][0]["content"].as_str().unwrap().contains("FOLLOW-UP") { answer() } else { good_reader(b) }
+        }))
+        .await;
+        w.reading = interpret(&mut w).await;
+        assert_eq!(w.reading.status, ReadingStatus::Done);
+        w
+    }
+
+    async fn ask(w: &mut World, q: &str) -> FollowUpOutcome {
+        let llm = LlmClient::new(reqwest::Client::new(), &w.cfg);
+        followup(&llm, &w.cfg, &mut w.reading, q, &[], &CancellationToken::new()).await
+    }
+
+    #[tokio::test]
+    async fn followup_appends_answer_with_disclaimer_and_usage() {
+        let mut w = done_world(|| completion(&json!({"answer": "Các lá khuyên bạn kiên nhẫn.", "crisis": false}).to_string())).await;
+        let before = w.reading.calls.len();
+        assert!(matches!(ask(&mut w, "Còn chuyện gia đình thì sao?").await, FollowUpOutcome::Answered));
+        let f = w.reading.followups.last().unwrap();
+        assert_eq!(f.question, "Còn chuyện gia đình thì sao?");
+        assert_eq!(f.answer, "Các lá khuyên bạn kiên nhẫn.");
+        assert!(f.disclaimer.contains("giải trí"));
+        assert_eq!(w.reading.calls.len(), before + 1);
+        assert_eq!(w.reading.calls.last().unwrap().kind, "followup");
+        assert_eq!(w.reading.calls.last().unwrap().agent, CHIEF_READER, "lượt thường: Trưởng thầy trả lời");
+    }
+
+    #[tokio::test]
+    async fn followup_crisis_adds_nothing() {
+        let mut w = done_world(|| completion(&json!({"answer": "...", "crisis": true}).to_string())).await;
+        assert!(matches!(ask(&mut w, "Còn chuyện gia đình thì sao?").await, FollowUpOutcome::Crisis));
+        assert!(w.reading.followups.is_empty());
+        assert_eq!(w.reading.status, ReadingStatus::Done, "lượt gốc giữ nguyên");
+    }
+
+    #[tokio::test]
+    async fn followup_invalid_twice_fails_without_answer() {
+        let mut w = done_world(|| completion(&json!({"answer": "", "crisis": false}).to_string())).await;
+        assert!(matches!(ask(&mut w, "Còn chuyện gia đình thì sao?").await, FollowUpOutcome::Failed(m) if m.contains("hậu kiểm")));
+        assert!(w.reading.followups.is_empty());
+        let kinds: Vec<_> = w.reading.calls.iter().filter(|c| c.kind.starts_with("followup")).map(|c| c.kind.as_str()).collect();
+        assert_eq!(kinds, ["followup", "followup_retry"]);
     }
 
     #[tokio::test]

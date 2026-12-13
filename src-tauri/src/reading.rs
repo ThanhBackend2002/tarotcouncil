@@ -11,6 +11,9 @@ use crate::validate::{ReaderOutput, Synthesis};
 /// v2: thêm `kind` (lá của ngày) và `followups` (hỏi tiếp). File v1 vẫn đọc được — trường thiếu nhận mặc định.
 pub const READING_SCHEMA_VERSION: u32 = 2;
 
+/// Số câu hỏi tiếp tối đa cho 1 lượt đọc (plan v4 §5).
+pub const MAX_FOLLOWUPS: usize = 3;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum ReadingKind {
@@ -216,6 +219,14 @@ impl Reading {
             ids.push(self.chief_reader_id.clone());
         }
         ids
+    }
+
+    /// Ai trả lời câu hỏi tiếp: Trưởng thầy; lá của ngày không có Trưởng thầy → thầy bói duy nhất.
+    pub fn followup_responder(&self) -> &str {
+        match self.kind {
+            ReadingKind::Daily => self.reader_ids.first().map_or(self.chief_reader_id.as_str(), String::as_str),
+            ReadingKind::Normal => &self.chief_reader_id,
+        }
     }
 
     /// Văn bản đưa vào FTS: tổng hợp + các câu hỏi tiếp và lời đáp.

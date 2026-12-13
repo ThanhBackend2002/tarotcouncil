@@ -5,6 +5,7 @@ import { useCatalog } from "../../store/catalog";
 import { unconfirmed, useFlight, useLanded } from "../../store/flight";
 import { useReading } from "../../store/reading";
 import { Badge, Panel, cx } from "../ui";
+import { FollowUpPanel } from "./FollowUpPanel";
 import { TarotCard, drawLabel } from "./TarotCard";
 
 /** Bàn trải: chiều cao chuẩn hoá của mặt bàn so với chiều rộng (khung 16:10). */
@@ -145,6 +146,7 @@ function CardReference({ card, draw, hint }: { card: Card | undefined; draw: Dra
 export function ReadingResult({ spread, animate }: { spread: Spread; animate: boolean }) {
   const reading = useReading((s) => s.reading);
   const synthesis = useReading((s) => s.synthesis);
+  const phase = useReading((s) => s.phase);
   const byId = useCatalog((c) => c.byId);
   const landed = useLanded(reading?.draws ?? []);
   if (!reading) return null;
@@ -188,6 +190,8 @@ export function ReadingResult({ spread, animate }: { spread: Spread; animate: bo
           <p className="border-t border-line pt-2 text-[11px] text-fg-subtle italic">{synthesis.disclaimer}</p>
         </Panel>
       )}
+
+      {phase === "done" && reading.status === "done" && <FollowUpPanel reading={reading} />}
 
       {landed.length > 0 && <h2 className="px-1 text-xs font-medium tracking-wide text-fg-muted uppercase">Nghĩa gốc các lá</h2>}
       {landed.map((d) => (

@@ -113,6 +113,22 @@ pub fn check_synthesis(s: &Synthesis) -> Result<(), Vec<String>> {
     if errs.is_empty() { Ok(()) } else { Err(errs) }
 }
 
+/// Lời đáp cho 1 câu hỏi tiếp (M7).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FollowUpOutput {
+    pub answer: String,
+    #[serde(default)]
+    pub crisis: bool,
+}
+
+pub fn check_followup(o: &FollowUpOutput) -> Result<(), Vec<String>> {
+    let n = chars(o.answer.trim());
+    if n == 0 || n > MAX_OVERALL_CHARS {
+        return Err(vec![format!("answer phải có 1–{MAX_OVERALL_CHARS} ký tự")]);
+    }
+    Ok(())
+}
+
 /// Toàn bộ văn bản của output (để chạy cổng an toàn + dò tên lá).
 pub fn reader_text(out: &ReaderOutput) -> String {
     let mut t: Vec<&str> = out.positions.iter().map(|p| p.interpretation.as_str()).collect();

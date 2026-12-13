@@ -8,7 +8,7 @@ use uuid::Uuid;
 use crate::config::{AppConfig, MAX_READERS};
 use crate::deck::{deck, DECK_SIZE};
 use crate::draw::{self, SHUFFLE_ALGO_VERSION};
-use crate::reading::{CastMember, Draw, Reading, ReadingKind, ReadingStatus, ReadingSummary};
+use crate::reading::{CastMember, Draw, MAX_FOLLOWUPS, Reading, ReadingKind, ReadingStatus, ReadingSummary};
 use crate::safety;
 use crate::spreads;
 
@@ -77,6 +77,39 @@ pub fn create(cfg: &AppConfig, question: &str, spread_id: &str, reader_ids: &[St
         status: ReadingStatus::Drawing,
         ..Reading::default()
     })))
+}
+
+/// Kết quả kiểm tra câu hỏi tiếp (trước khi gọi mô hình).
+#[derive(Debug, PartialEq, Eq)]
+pub enum FollowUpGate {
+    /// Câu hỏi trúng nhóm tự hại → SupportScreen, không gọi mô hình, không lưu gì.
+    Blocked,
+    /// Được hỏi; `flags` = nhóm nhạy cảm của câu gốc ∪ câu hỏi tiếp (disclaimer bắt buộc).
+    Allowed { question: String, flags: Vec<safety::Category> },
+}
+
+pub fn check_followup(r: &Reading, question: &str) -> Result<FollowUpGate, TableError> {
+    if r.status != ReadingStatus::Done {
+        return Err(TableError::Busy("Chỉ hỏi tiếp được sau khi lượt đọc đã luận giải xong".into()));
+    }
+    if r.followups.len() >= MAX_FOLLOWUPS {
+        return Err(TableError::Invalid(format!("Mỗi lượt đọc chỉ hỏi tiếp tối đa {MAX_FOLLOWUPS} câu")));
+    }
+    let q = question.trim();
+    if !QUESTION_CHARS.contains(&q.chars().count()) {
+        return Err(TableError::Invalid(format!("Câu hỏi cần {}–{} ký tự", QUESTION_CHARS.start(), QUESTION_CHARS.end())));
+    }
+    let scan = safety::scan(q);
+    if scan.self_harm() {
+        return Ok(FollowUpGate::Blocked);
+    }
+    let mut flags = r.safety_flags.clone();
+    for c in scan.sensitive() {
+        if !flags.contains(&c) {
+            flags.push(c);
+        }
+    }
+    Ok(FollowUpGate::Allowed { question: q.to_owned(), flags })
 }
 
 /// Câu hỏi cố định của lá của ngày.
@@ -258,6 +291,29 @@ mod tests {
             Created::Reading(r) => *r,
             Created::Blocked => panic!("không được chặn"),
         }
+    }
+
+    #[test]
+    fn followup_gate_checks_status_count_length_and_safety() {
+        let mut r = new("three");
+        assert!(matches!(check_followup(&r, "Còn chuyện nhà?"), Err(TableError::Busy(_))));
+        r.status = ReadingStatus::Done;
+        assert!(matches!(check_followup(&r, "hi"), Err(TableError::Invalid(_))));
+        assert_eq!(check_followup(&r, "Tôi muốn tự tử"), Ok(FollowUpGate::Blocked));
+        let Ok(FollowUpGate::Allowed { question, flags }) = check_followup(&r, "  Tôi có nên đầu tư cổ phiếu không?  ") else { panic!() };
+        assert_eq!(question, "Tôi có nên đầu tư cổ phiếu không?");
+        assert!(flags.contains(&safety::Category::Financial));
+        r.followups = vec![
+            crate::reading::FollowUp {
+                question: "q".into(),
+                answer: "a".into(),
+                disclaimer: String::new(),
+                warnings: vec![],
+                created_at: Utc::now()
+            };
+            MAX_FOLLOWUPS
+        ];
+        assert!(matches!(check_followup(&r, "Còn chuyện nhà?"), Err(TableError::Invalid(m)) if m.contains("tối đa")));
     }
 
     #[test]

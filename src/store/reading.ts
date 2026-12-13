@@ -23,6 +23,8 @@ interface ReadingStore extends LiveState {
   buffering: boolean;
   buffer: ReadingEnvelope[];
   busy: boolean;
+  /** Đang chờ lời đáp câu hỏi tiếp (tách khỏi `busy` để không khoá các nút khác). */
+  askingFollowup: boolean;
   /** Hỏi đồng ý quyền riêng tư trước lần luận giải đầu tiên. */
   privacyPrompt: boolean;
 
@@ -31,6 +33,8 @@ interface ReadingStore extends LiveState {
   start: (question: string, spreadId: string, readerIds: RoleId[], animate: boolean) => Promise<void>;
   /** Lá của ngày: mở lượt đã có hôm nay, hoặc tạo (đã bốc sẵn) rồi luận giải ngay. */
   daily: () => Promise<void>;
+  /** Hỏi tiếp sau khi lượt đọc xong. Trả `true` khi đã có lời đáp (UI xoá ô nhập). */
+  followup: (question: string) => Promise<boolean>;
   draw: (fanIndex: number) => Promise<boolean>;
   autoDraw: () => Promise<void>;
   reshuffle: () => Promise<void>;
@@ -42,7 +46,7 @@ interface ReadingStore extends LiveState {
   resync: () => Promise<void>;
 }
 
-const base = { ...EMPTY, buffering: false, buffer: [] as ReadingEnvelope[], busy: false, privacyPrompt: false };
+const base = { ...EMPTY, buffering: false, buffer: [] as ReadingEnvelope[], busy: false, askingFollowup: false, privacyPrompt: false };
 
 export const useReading = create<ReadingStore>((set, get) => {
   /** Cập nhật bản ghi sau thao tác bốc bài (không đụng tới seq). */
@@ -99,6 +103,27 @@ export const useReading = create<ReadingStore>((set, get) => {
       }
       // Ngoài vùng busy: `interpret` tự giữ cờ busy của nó.
       if (created) await get().interpret();
+    },
+
+    followup: async (question) => {
+      const r = get().reading;
+      if (!r || get().askingFollowup) return false;
+      set({ askingFollowup: true });
+      try {
+        const res = await readingIpc.askFollowup(r.id, question);
+        if (res.blocked) {
+          useUi.getState().openSupport(res.blocked === "self_harm" ? "blocked" : "crisis");
+          return false;
+        }
+        // Chỉ thay bản ghi nếu người dùng vẫn đang xem đúng lượt đó.
+        if (res.reading && get().reading?.id === r.id) set({ reading: res.reading });
+        return !!res.reading;
+      } catch (e) {
+        toastError(e, "Chưa hỏi tiếp được");
+        return false;
+      } finally {
+        set({ askingFollowup: false });
+      }
     },
 
     draw: async (fanIndex) => {

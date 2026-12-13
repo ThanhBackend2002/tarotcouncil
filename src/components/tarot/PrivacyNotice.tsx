@@ -24,7 +24,8 @@ export function PrivacyNotice() {
   const config = useConfig((s) => s.config);
   const [busy, setBusy] = useState(false);
 
-  const ids = reading ? [...reading.reader_ids, reading.chief_reader_id] : [];
+  // Lá của ngày không có Trưởng thầy → không gửi gì tới provider của Trưởng thầy.
+  const ids = reading ? [...reading.reader_ids, ...(reading.kind === "daily" ? [] : [reading.chief_reader_id])] : [];
   const endpoints = [
     ...new Set(
       ids

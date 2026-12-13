@@ -307,6 +307,8 @@ export interface ReadingSummary {
 export interface ReadingSnapshot { reading: Reading; attempt_id: number; last_seq: number; live: boolean }
 export interface CreateReadingResult { blocked?: "self_harm"; reading?: Reading }
 export interface DailyResult { reading: Reading; existing: boolean }
+/** `blocked`: câu hỏi trúng nhóm tự hại, hoặc lời đáp bị cổng an toàn chặn → SupportScreen. */
+export interface FollowUpResult { blocked?: "self_harm" | "crisis"; reading?: Reading }
 export interface DrawResult { draw: Draw; reading: Reading }
 export interface Verification { verified: boolean; label: string; problems: string[] }
 

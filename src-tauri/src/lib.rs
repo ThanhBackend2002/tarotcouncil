@@ -399,6 +399,53 @@ async fn interpret_reading(state: State<'_, AppState>, reading_id: Uuid) -> CmdR
     Ok(attempt_id)
 }
 
+#[derive(Serialize)]
+struct FollowUpResult {
+    /// `"self_harm"` (câu hỏi) hoặc `"crisis"` (lời đáp bị cổng an toàn chặn) → UI mở SupportScreen.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    blocked: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reading: Option<serde_json::Value>,
+}
+
+/// Hỏi tiếp sau khi lượt đọc xong (plan v4 §5): tối đa 3 câu, Trưởng thầy (hoặc thầy bói của lá của
+/// ngày) trả lời dựa trên các lá đã bốc. Chạy đồng bộ (1 lời gọi, không stream) dưới lock của lượt đọc;
+/// chỉ ghi khi lời đáp đã qua cổng an toàn + hậu kiểm.
+#[tauri::command(rename_all = "snake_case")]
+async fn ask_followup(state: State<'_, AppState>, reading_id: Uuid, question: String) -> CmdResult<FollowUpResult> {
+    let cfg = state.config.read().await.clone();
+    if !cfg.tarot.privacy_ack {
+        return Err(CommandError::PrivacyRequired);
+    }
+    let l = state.reading_lock(reading_id);
+    let _g = l.lock().await;
+    let mut r = load_reading(&state, reading_id).await?;
+    let (question, flags) = match table::check_followup(&r, &question)? {
+        table::FollowUpGate::Blocked => {
+            log::info!("ask_followup {reading_id}: câu hỏi trúng nhóm tự hại → SupportScreen");
+            return Ok(FollowUpResult { blocked: Some("self_harm"), reading: None });
+        }
+        table::FollowUpGate::Allowed { question, flags } => (question, flags),
+    };
+    let responder = vec![r.followup_responder().to_owned()];
+    cfg.validate_participants(&responder).map_err(CommandError::Invalid)?;
+    check_secrets_present(&state.secrets, &cfg, &responder)?;
+
+    let llm = LlmClient::new(state.http.clone(), &cfg);
+    let t0 = Instant::now();
+    let outcome = reading_orchestrator::followup(&llm, &cfg, &mut r, &question, &flags, &CancellationToken::new()).await;
+    log::info!("ask_followup {reading_id} #{} xong sau {} ms", r.followups.len(), t0.elapsed().as_millis());
+    // Usage của lời gọi luôn được ghi (kể cả khi bị chặn / lỗi), lời đáp chỉ có khi Answered.
+    save_reading(&state, &r).await?;
+    match outcome {
+        reading_orchestrator::FollowUpOutcome::Answered => Ok(FollowUpResult { blocked: None, reading: Some(r.public_view()) }),
+        reading_orchestrator::FollowUpOutcome::Crisis => Ok(FollowUpResult { blocked: Some("crisis"), reading: None }),
+        // Lỗi provider / hậu kiểm: hiện nguyên lý do (không phải "lỗi nội bộ"); người dùng hỏi lại được.
+        reading_orchestrator::FollowUpOutcome::Failed(reason) => Err(CommandError::Invalid(reason)),
+        reading_orchestrator::FollowUpOutcome::Cancelled => Err(CommandError::Busy("Đã huỷ".into())),
+    }
+}
+
 /// Dừng luận giải; các lá đã bốc vẫn được giữ.
 #[tauri::command(rename_all = "snake_case")]
 fn cancel_reading(state: State<'_, AppState>, reading_id: Uuid) -> bool {
@@ -742,6 +789,7 @@ pub fn run() {
             reshuffle_reading,
             interpret_reading,
             cancel_reading,
+            ask_followup,
             list_readings,
             search_readings,
             get_reading,
