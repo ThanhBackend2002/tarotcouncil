@@ -9,7 +9,7 @@
 //!    → toàn bộ false (deck_order không đổi vì cờ sinh SAU khi tráo).
 
 use rand_chacha::ChaCha20Rng;
-use rand_core::{RngCore, SeedableRng};
+use rand_core::{Rng, SeedableRng};
 
 use crate::deck::DECK_SIZE;
 
@@ -25,7 +25,7 @@ pub struct Shuffle {
 /// Seed 32 byte từ nguồn ngẫu nhiên của hệ điều hành.
 pub fn new_seed() -> Result<[u8; 32], String> {
     let mut seed = [0u8; 32];
-    getrandom::getrandom(&mut seed).map_err(|e| format!("không lấy được seed ngẫu nhiên: {e}"))?;
+    getrandom::fill(&mut seed).map_err(|e| format!("không lấy được seed ngẫu nhiên: {e}"))?;
     Ok(seed)
 }
 
