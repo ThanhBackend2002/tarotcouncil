@@ -3,7 +3,7 @@
 Ứng dụng desktop bốc bài và luận giải tarot: bạn nhập câu hỏi, chọn kiểu trải, tự bốc lá từ bộ bài đã tráo,
 rồi một "hội đồng thầy bói" AI luận giải và Trưởng thầy tổng hợp. Chỉ mang tính giải trí.
 
-Kế hoạch: [plancouncil-a1654060-v3.md](plancouncil-a1654060-v3.md) · Đồng bộ upstream: [UPSTREAM.md](UPSTREAM.md)
+Kế hoạch: [plancouncil-a1654060-v3.md](plancouncil-a1654060-v3.md) · [upgrade-plan-v4.md](upgrade-plan-v4.md) · Đồng bộ upstream: [UPSTREAM.md](UPSTREAM.md)
 
 ## Trạng thái
 
@@ -13,6 +13,7 @@ Kế hoạch: [plancouncil-a1654060-v3.md](plancouncil-a1654060-v3.md) · Đồn
 | M1 | `deck.rs` (78 lá, nghĩa vi 60–100 từ), `draw.rs` ChaCha20 + golden test, `safety.rs` + corpus, `SupportScreen`, hậu kiểm, `PrivacyNotice` | ✅ |
 | M2 | Trải 3/5 lá, 1–4 thầy bói + Trưởng thầy, `DeckFan`, `ReadingRoom`, Nhật ký + FTS5, khôi phục sau crash, `verify_reading` | ✅ |
 | M3 | Celtic Cross, hiệu ứng tráo / lật | ✅ |
+| M4 | Nâng dependency (TS 7, motion 15, reqwest 0.13, keyring 4, rand 0.10, edition 2024…), CI `verify` 3 OS, Dependabot — [plan v4](upgrade-plan-v4.md) | ✅ (chờ CI chạy lần đầu) |
 
 **Khác plan (đã thống nhất):** dùng ảnh Rider–Waite–Smith 1909 (public domain) thay cho lá pixel-art tự sinh —
 nên không có bước "22 sprite Major"; thêm 2 kiểu trải 5 lá (Tình cảm, Công việc).
