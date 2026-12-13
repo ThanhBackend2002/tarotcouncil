@@ -66,6 +66,17 @@ export function isLocalUrl(url: string): boolean {
   }
 }
 
+/** `http://` tới host không phải loopback: API key và câu hỏi đi qua mạng không mã hoá.
+ *  Cùng quy tắc với `config::validate_url` (Rust chỉ ghi WARN vào log). Không chặn —
+ *  provider trong mạng riêng (LAN, Tailscale) là trường hợp hợp lệ. */
+export function isPlaintextRemote(url: string): boolean {
+  try {
+    return new URL(url.trim()).protocol === "http:" && !isLocalUrl(url.trim());
+  } catch {
+    return false;
+  }
+}
+
 export function providerOf(c: AppConfig, roleId: RoleId): Provider | undefined {
   const r = c.roles.find((x) => x.id === roleId);
   return r ? c.providers.find((p) => p.id === r.provider_id) : undefined;

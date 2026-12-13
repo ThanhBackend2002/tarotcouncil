@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { ChevronDown, CircleCheck, CircleX, LoaderCircle, Plus, RotateCcw, Server, Trash } from "lucide-react";
 import { formatDate } from "../../lib/agents";
 import { MASK_PREFIX, type AppConfig, type Provider } from "../../lib/contracts";
-import { isLocalUrl } from "../../store/config";
+import { isLocalUrl, isPlaintextRemote } from "../../store/config";
 import { Button, Panel } from "../ui";
 import {
   Field,
@@ -285,6 +285,12 @@ function ProviderCard({
             placeholder="https://api.example.com/v1"
             mono
           />
+          {isPlaintextRemote(p.base_url) && (
+            <span role="note" className="mt-1 block text-[11px] text-warn">
+              http:// tới máy khác: API key và câu hỏi đi qua mạng không mã hoá. Chỉ dùng trong mạng tin cậy
+              (LAN, VPN như Tailscale); nếu server hỗ trợ, hãy dùng https://.
+            </span>
+          )}
         </Field>
         <Field label="API key" className="col-span-2">
           <KeyInput
