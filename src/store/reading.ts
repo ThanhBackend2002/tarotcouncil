@@ -5,6 +5,16 @@ import { EMPTY, applyEvent, classify, fromReading, replay, type LiveState } from
 import { toast, toastError } from "./toast";
 import { useUi } from "./ui";
 
+/** Xuất lượt đọc ra Markdown (chỉ lượt đã xong; Rust từ chối lượt support). */
+export async function exportReading(id: string): Promise<void> {
+  try {
+    const path = await readingIpc.exportMarkdown(id);
+    if (path) toast("success", "Đã xuất lượt đọc", path);
+  } catch (e) {
+    toastError(e, "Không xuất được lượt đọc");
+  }
+}
+
 /** Thời lượng hiệu ứng tráo trước khi mở quạt bài. */
 export const SHUFFLE_MS = 1100;
 

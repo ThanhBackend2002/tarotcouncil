@@ -27,3 +27,11 @@ describe("estimateReading", () => {
     expect(estimateReading(cfg({}), 3, ["a"], "chief").costUsd).toBeNull();
   });
 });
+
+describe("estimateReading — lá của ngày", () => {
+  it("không có Trưởng thầy → ít token hơn lượt thường", () => {
+    const daily = estimateReading(cfg({}), 1, ["a"], null).tokens;
+    expect(daily).toBeGreaterThan(0);
+    expect(daily).toBeLessThan(estimateReading(cfg({}), 1, ["a"], "chief").tokens);
+  });
+});

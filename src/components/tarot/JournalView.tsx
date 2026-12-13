@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { BadgeCheck, ChartColumn, FolderOpen, RefreshCw, Search, ShieldAlert, Sun, Trash } from "lucide-react";
+import { BadgeCheck, ChartColumn, FileDown, FolderOpen, RefreshCw, Search, ShieldAlert, Sun, Trash } from "lucide-react";
 import type { ReadingSummary, Verification } from "../../lib/contracts";
 import { formatDate } from "../../lib/agents";
 import { inTauri, isCommandError, readingIpc } from "../../lib/ipc";
 import { spreadOf, useCatalog } from "../../store/catalog";
-import { useReading } from "../../store/reading";
+import { exportReading, useReading } from "../../store/reading";
 import { toast, toastError } from "../../store/toast";
 import { useUi } from "../../store/ui";
 import { Dialog } from "../Dialog";
@@ -140,6 +140,11 @@ export function JournalView({ active }: { active: boolean }) {
                   <Button size="sm" variant="ghost" icon={<BadgeCheck className="size-3.5" />} onClick={() => void verify(r.id)}>
                     Kiểm chứng
                   </Button>
+                  {r.status === "done" && (
+                    <Button size="sm" variant="ghost" icon={<FileDown className="size-3.5" />} onClick={() => void exportReading(r.id)}>
+                      Xuất
+                    </Button>
+                  )}
                   <Button size="sm" variant="ghost" icon={<Trash className="size-3.5" />} onClick={() => setConfirm(r)}>
                     Xoá
                   </Button>

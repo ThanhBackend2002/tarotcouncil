@@ -9,6 +9,7 @@ mod cost;
 mod deck;
 mod draw;
 mod events;
+mod export;
 mod health;
 mod journal;
 #[allow(dead_code)]
@@ -412,6 +413,27 @@ fn cancel_reading(state: State<'_, AppState>, reading_id: Uuid) -> bool {
 
 // ───────────────────────────── Nhật ký ─────────────────────────────
 
+/// Xuất lượt đọc ra Markdown. Rust mở hộp thoại lưu và tự ghi file (webview không có quyền dialog/fs).
+/// Trả đường dẫn đã ghi, `None` nếu người dùng huỷ. Lượt `support` / chưa xong → `invalid`.
+#[tauri::command(rename_all = "snake_case")]
+async fn export_reading(app: AppHandle, state: State<'_, AppState>, reading_id: Uuid) -> CmdResult<Option<String>> {
+    use tauri_plugin_dialog::DialogExt;
+    let r = load_reading(&state, reading_id).await?;
+    let spread = spreads::get(&r.spread_id).ok_or_else(|| CommandError::Invalid("Kiểu trải không còn tồn tại".into()))?;
+    let md = export::markdown(&r, spread).map_err(|e| CommandError::Invalid(e.to_string()))?;
+    let name = export::file_name(&r);
+    let picked = run_blocking(move || {
+        app.dialog().file().set_title("Xuất lượt đọc").set_file_name(name).add_filter("Markdown", &["md"]).blocking_save_file()
+    })
+    .await?;
+    let Some(fp) = picked else { return Ok(None) };
+    let path = fp.into_path().map_err(|e| CommandError::Internal(e.to_string()))?;
+    let shown = path.display().to_string();
+    run_blocking(move || std::fs::write(&path, md)).await?.map_err(|e| CommandError::Internal(format!("Không ghi được file: {e}")))?;
+    log::info!("export_reading {reading_id}");
+    Ok(Some(shown))
+}
+
 #[tauri::command]
 async fn list_readings(state: State<'_, AppState>, limit: Option<usize>) -> CmdResult<Vec<ReadingSummary>> {
     let j = state.journal.clone();
@@ -643,6 +665,7 @@ async fn delete_leftover_files(state: State<'_, AppState>, files: Vec<String>) -
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .plugin(
             tauri_plugin_log::Builder::new()
                 .level(log::LevelFilter::Info)
@@ -723,6 +746,7 @@ pub fn run() {
             search_readings,
             get_reading,
             delete_reading,
+            export_reading,
             verify_reading,
             get_usage,
             open_log_dir,

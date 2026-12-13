@@ -1,10 +1,10 @@
-import { CircleStop, Sparkles, SquarePlus, TriangleAlert } from "lucide-react";
+import { CircleStop, FileDown, Sparkles, SquarePlus, TriangleAlert } from "lucide-react";
 import type { ReadingStatus, Spread } from "../../lib/contracts";
 import { formatTokens } from "../../lib/agents";
 import { estimateReading } from "../../lib/estimate";
 import type { Phase } from "../../lib/readingSync";
 import { useConfig } from "../../store/config";
-import { useReading } from "../../store/reading";
+import { exportReading, useReading } from "../../store/reading";
 import { Button, Panel, StatusBadge } from "../ui";
 
 const SAFETY_LABEL = { medical: "sức khoẻ", financial: "tài chính", legal: "pháp lý", self_harm: "" } as const;
@@ -29,7 +29,7 @@ export function ReadingControls({ spread }: { spread: Spread }) {
   const canInterpret = full && (s.phase === "drawing" || s.phase === "error" || s.phase === "cancelled");
   const interpreting = s.phase === "interpreting";
   const flags = reading.safety_flags.filter((f) => f !== "self_harm");
-  const estimate = canInterpret && config && !s.usage ? estimateReading(config, spread.positions.length, reading.reader_ids, reading.chief_reader_id) : null;
+  const estimate = canInterpret && config && !s.usage ? estimateReading(config, spread.positions.length, reading.reader_ids, reading.kind === "daily" ? null : reading.chief_reader_id) : null;
 
   return (
     <Panel className="space-y-2 p-3">
@@ -54,6 +54,11 @@ export function ReadingControls({ spread }: { spread: Spread }) {
         {interpreting && (
           <Button variant="danger" icon={<CircleStop className="size-4" />} onClick={() => void s.cancel()}>
             Dừng
+          </Button>
+        )}
+        {s.phase === "done" && (
+          <Button variant="ghost" icon={<FileDown className="size-4" />} onClick={() => void exportReading(reading.id)}>
+            Xuất Markdown
           </Button>
         )}
         {!interpreting && (

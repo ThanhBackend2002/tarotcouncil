@@ -14,11 +14,12 @@ export interface Estimate {
   costUsd: number | null;
 }
 
-export function estimateReading(cfg: AppConfig, cards: number, readerIds: RoleId[], chiefId: RoleId): Estimate {
+/** `chiefId = null`: không có pha Trưởng thầy (lá của ngày). */
+export function estimateReading(cfg: AppConfig, cards: number, readerIds: RoleId[], chiefId: RoleId | null): Estimate {
   const parts: { model: string; input: number; output: number }[] = [
     ...readerIds.map((id) => ({ model: cfg.roles.find((r) => r.id === id)?.model ?? "", ...readerTokens(cards) })),
-    { model: cfg.roles.find((r) => r.id === chiefId)?.model ?? "", ...synthesisTokens(cards, readerIds.length) },
   ];
+  if (chiefId !== null) parts.push({ model: cfg.roles.find((r) => r.id === chiefId)?.model ?? "", ...synthesisTokens(cards, readerIds.length) });
   let cost: number | null = 0;
   for (const p of parts) {
     const price = cfg.pricing[p.model];

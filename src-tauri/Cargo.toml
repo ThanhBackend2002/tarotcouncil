@@ -3,7 +3,7 @@ name = "tarotcouncil"
 version = "0.1.0"
 description = "TarotCouncil — hội đồng thầy bói AI đọc bài tarot"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.94"
 
 [lib]
 # `_lib` suffix tránh xung đột tên giữa lib và bin trên Windows (cargo issue #8519)
@@ -16,6 +16,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-log = "2"
+# Hộp thoại lưu file — chỉ gọi từ Rust (export_reading); webview không có quyền dialog/fs.
+tauri-plugin-dialog = "2"
 log = "0.4"
 
 tokio = { version = "1", features = ["full"] }

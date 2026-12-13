@@ -112,6 +112,8 @@ export const readingIpc = {
   list: (limit?: number) => call<ReadingSummary[]>("list_readings", { limit }),
   search: (query: string, limit?: number) => call<ReadingSummary[]>("search_readings", { query, limit }),
   remove: (readingId: string) => call<boolean>("delete_reading", { reading_id: readingId }),
+  /** Rust mở hộp thoại lưu và ghi file. `null` = người dùng huỷ. */
+  exportMarkdown: (readingId: string) => call<string | null>("export_reading", { reading_id: readingId }),
   verify: (readingId: string) => call<Verification>("verify_reading", { reading_id: readingId }),
   usage: (readingId: string) => call<UsageBreakdown>("get_usage", { reading_id: readingId }),
 };
