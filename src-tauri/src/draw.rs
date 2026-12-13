@@ -87,13 +87,14 @@ mod tests {
     #[test]
     fn golden_v1() {
         let s = shuffle(&seed(0), 1, true).unwrap();
-        assert_eq!(&s.deck_order[..12], GOLDEN_ORDER_PREFIX, "order: {:?}", s.deck_order);
+        assert_eq!(s.deck_order, GOLDEN_ORDER, "order: {:?}", s.deck_order);
         let flags: String = s.reversed_flags.iter().map(|&b| if b { '1' } else { '0' }).collect();
         assert_eq!(flags, GOLDEN_FLAGS);
         assert_eq!(to_hex(&seed(0)), "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f");
     }
 
-    const GOLDEN_ORDER_PREFIX: &[u8] = &[58, 18, 43, 76, 68, 72, 44, 33, 24, 73, 52, 69];
+    /// Toàn bộ 78 lá (chốt trước khi nâng rand_chacha 0.3 → 0.10).
+    const GOLDEN_ORDER: &[u8] = &[58, 18, 43, 76, 68, 72, 44, 33, 24, 73, 52, 69, 51, 65, 64, 20, 55, 6, 46, 54, 17, 7, 31, 77, 4, 19, 53, 41, 27, 62, 5, 71, 66, 67, 48, 8, 75, 0, 16, 74, 26, 12, 42, 32, 15, 30, 38, 13, 40, 25, 21, 45, 63, 57, 9, 28, 50, 14, 37, 35, 29, 56, 70, 2, 22, 61, 60, 47, 23, 3, 39, 10, 59, 36, 11, 49, 34, 1];
     const GOLDEN_FLAGS: &str = "101111001111001001101110001011111001111101111001000001001000100110100111000001";
 
     #[test]
@@ -150,7 +151,7 @@ mod tests {
     #[ignore = "in giá trị golden khi cố ý tạo version mới"]
     fn print_golden() {
         let s = shuffle(&seed(0), 1, true).unwrap();
-        println!("{:?}", &s.deck_order[..12]);
+        println!("{:?}", s.deck_order);
         println!("{}", s.reversed_flags.iter().map(|&b| if b { '1' } else { '0' }).collect::<String>());
     }
 }
