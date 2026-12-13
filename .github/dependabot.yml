@@ -1,0 +1,24 @@
+# Gom bản nâng minor/patch theo tuần để không tích nợ dependency (plan v4 §2).
+# Major vẫn tách PR riêng: mỗi cái cần đọc CHANGELOG và có chốt chặn riêng (golden test, keyring, dirs…).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: cargo
+    directory: /src-tauri
+    schedule:
+      interval: weekly
+    groups:
+      cargo-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
