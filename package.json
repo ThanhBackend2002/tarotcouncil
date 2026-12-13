@@ -20,7 +20,7 @@
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-log": "^2.10.2",
     "lucide-react": "^1.91.0",
-    "motion": "^14.14.0",
+    "motion": "^15.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0"
