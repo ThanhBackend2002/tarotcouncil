@@ -7,6 +7,10 @@ TarotCouncil là fork của PlanCouncil (`https://github.com/ThanhBackend2002/pl
 |---|---|
 | `f37d977` — feat: Enhance ContextToolsTab with unlimited tool call option and update validation logic | 2026-11-17 |
 
+**Lần duyệt gần nhất:** 2026-12-13, tới `3bb597c` (upstream/main). 7 commit mới; chỉ `d171da9` chạm file theo dõi
+(`PixelCharacter.tsx`, tính năng "văn phòng sống động" — không lấy). Bản sửa lỗi duy nhất `cca3980` thuộc web search
+đã bỏ ở fork. Không cherry-pick gì. Lần sau: `git log --oneline 3bb597c..upstream/main -- <file theo dõi>`.
+
 ## Module theo dõi
 
 | File | Khác biệt so với upstream |
