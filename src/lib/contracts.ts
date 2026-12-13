@@ -259,6 +259,11 @@ export type SafetyCategory = "self_harm" | "medical" | "financial" | "legal";
 
 export interface TokenUsage { prompt_tokens: number; completion_tokens: number; cached_tokens: number; calls: number; estimated_calls: number }
 
+export type ReadingKind = "normal" | "daily";
+
+/** 1 câu hỏi tiếp + lời đáp của Trưởng thầy (đã qua cổng an toàn). */
+export interface FollowUp { question: string; answer: string; disclaimer: string; warnings: string[]; created_at: string }
+
 /** Bản public (đã lược seed_hex, deck_order, reversed_flags). */
 export interface Reading {
   schema_version: number;
@@ -267,6 +272,7 @@ export interface Reading {
   updated_at: string;
   app_version: string;
   deck_version: number;
+  kind: ReadingKind;
   question: string;
   spread_id: string;
   reader_ids: RoleId[];
@@ -283,10 +289,12 @@ export interface Reading {
   usage: TokenUsage;
   status: ReadingStatus;
   error: string | null;
+  followups: FollowUp[];
 }
 
 export interface ReadingSummary {
   id: string;
+  kind: ReadingKind;
   created_at: string;
   question: string;
   spread_id: string;
@@ -298,6 +306,7 @@ export interface ReadingSummary {
 
 export interface ReadingSnapshot { reading: Reading; attempt_id: number; last_seq: number; live: boolean }
 export interface CreateReadingResult { blocked?: "self_harm"; reading?: Reading }
+export interface DailyResult { reading: Reading; existing: boolean }
 export interface DrawResult { draw: Draw; reading: Reading }
 export interface Verification { verified: boolean; label: string; problems: string[] }
 

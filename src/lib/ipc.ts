@@ -4,6 +4,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import type {
   AppConfig,
   CreateReadingResult,
+  DailyResult,
   Deck,
   DrawResult,
   Reading,
@@ -101,6 +102,7 @@ export const readingIpc = {
   supportInfo: () => call<SupportInfo>("get_support_info"),
   create: (question: string, spreadId: string, readerIds: RoleId[]) =>
     call<CreateReadingResult>("create_reading", { question, spread_id: spreadId, reader_ids: readerIds }),
+  daily: () => call<DailyResult>("daily_reading"),
   draw: (readingId: string, fanIndex: number) => call<DrawResult>("draw_card", { reading_id: readingId, fan_index: fanIndex }),
   autoDraw: (readingId: string) => call<Reading>("auto_draw", { reading_id: readingId }),
   reshuffle: (readingId: string) => call<Reading>("reshuffle_reading", { reading_id: readingId }),

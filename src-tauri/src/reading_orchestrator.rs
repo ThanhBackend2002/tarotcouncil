@@ -26,7 +26,7 @@ use crate::journal::Journal;
 use crate::llm_client::{ChatMessage, LlmClient, LlmError, Usage};
 use crate::models::CallUsage;
 use crate::prompts;
-use crate::reading::{ReaderResult, Reading, ReadingStatus};
+use crate::reading::{ReaderResult, Reading, ReadingKind, ReadingStatus};
 use crate::spreads::{self, Spread};
 use crate::validate::{self, ReaderOutput, Synthesis};
 
@@ -333,6 +333,39 @@ pub async fn run(job: Job, svc: Services) {
         });
     }
 
+    // ── Lá của ngày: không có pha 2 ──
+    // `synthesis` dựng từ lời của thầy bói duy nhất (không gọi thêm mô hình) để giữ disclaimer bắt buộc
+    // và tóm tắt cho Nhật ký. Output đã qua cổng an toàn + hậu kiểm ở pha 1.
+    if reading.kind == ReadingKind::Daily {
+        let overall = reading.outputs.iter().find_map(|o| o.output.as_ref()).map(|o| o.overall.clone()).unwrap_or_default();
+        let s = Synthesis {
+            summary: overall,
+            disclaimer: prompts::final_disclaimer("", &reading.safety_flags),
+            ..Synthesis::default()
+        };
+        reading.synthesis = Some(s.clone());
+        reading.status = ReadingStatus::Done;
+        reading.error = None;
+        reading.calls.extend(ledger.calls.lock().unwrap_or_else(|e| e.into_inner()).drain(..));
+        reading.usage = total_usage(&reading);
+        reading.updated_at = Utc::now();
+        // Ghi TRƯỚC, emit SAU (như pha 2).
+        if let Err(e) = save(&reading).await {
+            log::error!("ghi lá của ngày {reading_id} thất bại: {e}");
+            reading.synthesis = None;
+            finish!(ReadingStatus::Failed, Some("Không lưu được kết quả".into()), Payload::Error {
+                code: "persist_failed".into(),
+                message: "Không lưu được lá của ngày".into(),
+                retryable: true
+            });
+        }
+        emit(Payload::SynthesisDone { synthesis: s });
+        emit(usage_payload(&reading, &cfg));
+        emit(Payload::ReadingDone);
+        svc.emitter.forget_progress(reading_id);
+        return;
+    }
+
     // ── Pha 2 ──
     let Some(chief) = cfg.role(&reading.chief_reader_id).cloned() else {
         finish!(ReadingStatus::Failed, Some("Trưởng thầy không còn tồn tại".into()), Payload::Error {
@@ -478,6 +511,27 @@ mod tests {
         assert!(t.contains(&"synthesis_done".to_string()) && t.contains(&"usage".to_string()));
         let seqs: Vec<u64> = w.sink.0.lock().unwrap().iter().map(|e| e.seq).collect();
         assert!(seqs.windows(2).all(|p| p[1] == p[0] + 1), "seq liên tục: {seqs:?}");
+    }
+
+    #[tokio::test]
+    async fn daily_skips_chief_and_keeps_disclaimer() {
+        let mut w = world(&[CLASSIC_READER], counted(|_, b| good_reader(b))).await;
+        let mut daily = table::create_daily(&w.cfg, [9; 32]).unwrap();
+        daily.id = w.reading.id; // dùng lại file của world
+        w.reading = daily;
+        w.journal.save(&w.reading).unwrap();
+        let r = interpret(&mut w).await;
+        assert_eq!(r.status, ReadingStatus::Done, "{:?}", r.error);
+        assert_eq!(r.calls.len(), 1, "chỉ 1 lời gọi thầy bói, không có Trưởng thầy");
+        assert!(r.calls.iter().all(|c| c.kind == "reader"));
+        let s = r.synthesis.unwrap();
+        assert_eq!(s.summary, "Mọi thứ sẽ ổn.");
+        assert!(s.disclaimer.contains("giải trí"));
+        let t = w.sink.types();
+        assert!(!t.contains(&"synthesis_started".to_string()), "{t:?}");
+        assert_eq!(t.last().unwrap(), "reading_done");
+        let done = t.iter().position(|x| x == "synthesis_done").unwrap();
+        assert!(t[..done].contains(&"reader_done".to_string()));
     }
 
     #[tokio::test]

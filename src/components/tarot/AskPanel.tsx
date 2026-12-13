@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { KeyRound, Shuffle } from "lucide-react";
+import { KeyRound, Shuffle, Sun } from "lucide-react";
 import type { RoleId, Spread } from "../../lib/contracts";
 import { useCatalog } from "../../store/catalog";
 import { hasUsableKeys, useConfig, useResolver } from "../../store/config";
@@ -31,6 +31,7 @@ export function AskPanel({ animate }: { animate: boolean }) {
   const config = useConfig((s) => s.config);
   const spreads = useCatalog((s) => s.spreads);
   const start = useReading((s) => s.start);
+  const daily = useReading((s) => s.daily);
   const busy = useReading((s) => s.busy);
   const openSettings = useUi((s) => s.openSettings);
   const resolve = useResolver();
@@ -144,7 +145,15 @@ export function AskPanel({ animate }: { animate: boolean }) {
         </fieldset>
       </Panel>
 
-      <div className="flex justify-center">
+      <div className="flex justify-center gap-2">
+        <Button
+          icon={<Sun className="size-4" />}
+          disabled={busy}
+          onClick={() => void daily()}
+          title="Một lá, một thầy bói — mỗi ngày một lần"
+        >
+          Lá của ngày
+        </Button>
         <Button
           variant="primary"
           icon={<Shuffle className="size-4" />}

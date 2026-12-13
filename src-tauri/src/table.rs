@@ -1,14 +1,14 @@
 //! Bàn bốc bài — logic thuần (không I/O) cho `create_reading`, `draw_card`, `auto_draw`,
 //! `reshuffle_reading`, `verify_reading` và điều kiện bắt đầu `interpret_reading` (plan §3).
 
-use chrono::Utc;
+use chrono::{DateTime, Local, Utc};
 use serde::Serialize;
 use uuid::Uuid;
 
 use crate::config::{AppConfig, MAX_READERS};
 use crate::deck::{deck, DECK_SIZE};
 use crate::draw::{self, SHUFFLE_ALGO_VERSION};
-use crate::reading::{CastMember, Draw, Reading, ReadingStatus};
+use crate::reading::{CastMember, Draw, Reading, ReadingKind, ReadingStatus, ReadingSummary};
 use crate::safety;
 use crate::spreads;
 
@@ -77,6 +77,41 @@ pub fn create(cfg: &AppConfig, question: &str, spread_id: &str, reader_ids: &[St
         status: ReadingStatus::Drawing,
         ..Reading::default()
     })))
+}
+
+/// Câu hỏi cố định của lá của ngày.
+pub const DAILY_QUESTION: &str = "Thông điệp cho tôi hôm nay là gì?";
+pub const DAILY_SPREAD: &str = "one";
+
+/// Lá của ngày: trải 1 lá, thầy bói mặc định đầu tiên, bốc tự động ngay (plan v4 §4).
+/// Không có pha Trưởng thầy — xem `reading_orchestrator::run`.
+pub fn create_daily(cfg: &AppConfig, seed: [u8; 32]) -> Result<Reading, TableError> {
+    let reader = cfg
+        .tarot
+        .default_readers
+        .iter()
+        .find(|id| cfg.role(id).is_some())
+        .cloned()
+        .ok_or_else(|| TableError::Invalid("Chưa có thầy bói mặc định — vào Cài đặt để chọn".into()))?;
+    let Created::Reading(r) = create(cfg, DAILY_QUESTION, DAILY_SPREAD, &[reader], seed)? else {
+        return Err(TableError::Invalid("Câu hỏi cố định bị chặn — không thể xảy ra".into()));
+    };
+    let mut r = *r;
+    r.kind = ReadingKind::Daily;
+    // Cast chỉ gồm thầy bói tham gia (không có Trưởng thầy).
+    r.cast.retain(|c| r.reader_ids.contains(&c.id));
+    auto_draw(&mut r)?;
+    Ok(r)
+}
+
+/// Cùng ngày theo giờ máy.
+pub fn same_local_day(a: DateTime<Utc>, b: DateTime<Utc>) -> bool {
+    a.with_timezone(&Local).date_naive() == b.with_timezone(&Local).date_naive()
+}
+
+/// Lá của ngày đã có trong ngày `now` (danh sách sắp mới nhất trước).
+pub fn todays_daily(list: &[ReadingSummary], now: DateTime<Utc>) -> Option<Uuid> {
+    list.iter().find(|s| s.kind == ReadingKind::Daily && same_local_day(s.created_at, now)).map(|s| s.id)
 }
 
 fn spread_len(r: &Reading) -> Result<usize, TableError> {
@@ -223,6 +258,44 @@ mod tests {
             Created::Reading(r) => *r,
             Created::Blocked => panic!("không được chặn"),
         }
+    }
+
+    #[test]
+    fn daily_is_one_card_one_reader_already_drawn() {
+        let r = create_daily(&cfg(), [3; 32]).unwrap();
+        assert_eq!(r.kind, ReadingKind::Daily);
+        assert_eq!(r.spread_id, DAILY_SPREAD);
+        assert_eq!(r.reader_ids, vec![CLASSIC_READER.to_string()]);
+        assert_eq!(r.draws.len(), 1);
+        assert_eq!(r.status, ReadingStatus::Drawn);
+        assert!(r.cast.iter().all(|c| c.id == CLASSIC_READER));
+    }
+
+    #[test]
+    fn daily_needs_a_default_reader() {
+        let mut c = cfg();
+        c.tarot.default_readers = vec!["ghost".into()];
+        assert!(matches!(create_daily(&c, [0; 32]), Err(TableError::Invalid(_))));
+    }
+
+    #[test]
+    fn todays_daily_finds_only_same_local_day() {
+        let now = Utc::now();
+        let mk = |kind, at| ReadingSummary {
+            id: Uuid::new_v4(),
+            kind,
+            created_at: at,
+            question: String::new(),
+            spread_id: DAILY_SPREAD.into(),
+            status: ReadingStatus::Done,
+            cards: vec![],
+            summary: String::new(),
+        };
+        let yesterday = mk(ReadingKind::Daily, now - chrono::Duration::days(1));
+        let normal = mk(ReadingKind::Normal, now);
+        assert_eq!(todays_daily(&[normal.clone(), yesterday.clone()], now), None);
+        let today = mk(ReadingKind::Daily, now);
+        assert_eq!(todays_daily(&[normal, today.clone(), yesterday], now), Some(today.id));
     }
 
     #[test]

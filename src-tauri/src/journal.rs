@@ -247,7 +247,7 @@ fn upsert(c: &Connection, r: &Reading) -> rusqlite::Result<()> {
         params![
             id,
             fold(&r.question).0,
-            fold(&r.summary_text()).0,
+            fold(&r.search_text()).0,
             fold(&r.card_names()).0,
             r.status.as_str(),
             ts(&r.created_at),

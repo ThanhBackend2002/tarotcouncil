@@ -19,6 +19,8 @@ interface ReadingStore extends LiveState {
   ask: () => void;
   reset: () => void;
   start: (question: string, spreadId: string, readerIds: RoleId[], animate: boolean) => Promise<void>;
+  /** Lá của ngày: mở lượt đã có hôm nay, hoặc tạo (đã bốc sẵn) rồi luận giải ngay. */
+  daily: () => Promise<void>;
   draw: (fanIndex: number) => Promise<boolean>;
   autoDraw: () => Promise<void>;
   reshuffle: () => Promise<void>;
@@ -66,6 +68,28 @@ export const useReading = create<ReadingStore>((set, get) => {
         await new Promise((ok) => setTimeout(ok, animate ? SHUFFLE_MS : 0));
         if (get().reading?.id === r.id) set({ phase: "drawing" });
       }),
+
+    daily: async () => {
+      if (get().busy) return;
+      set({ busy: true });
+      let created: Reading | null = null;
+      try {
+        const res = await readingIpc.daily();
+        if (res.existing) {
+          set({ busy: false });
+          await get().open(res.reading.id);
+          return;
+        }
+        created = res.reading;
+        set({ ...fromReading(created, 0), buffering: false, buffer: [] });
+      } catch (e) {
+        toastError(e, "Không mở được lá của ngày");
+      } finally {
+        set({ busy: false });
+      }
+      // Ngoài vùng busy: `interpret` tự giữ cờ busy của nó.
+      if (created) await get().interpret();
+    },
 
     draw: async (fanIndex) => {
       const r = get().reading;

@@ -9,6 +9,7 @@ const ipc = vi.hoisted(() => ({
   interpret: vi.fn(),
   cancel: vi.fn(),
   get: vi.fn(),
+  daily: vi.fn(),
 }));
 
 vi.mock("../lib/ipc", async (orig) => ({ ...(await orig<typeof import("../lib/ipc")>()), readingIpc: ipc }));
@@ -24,6 +25,7 @@ const reading = (patch: Partial<Reading> = {}): Reading => ({
   updated_at: "2026-11-17T00:00:00Z",
   app_version: "0.1.0",
   deck_version: 1,
+  kind: "normal",
   question: "Công việc?",
   spread_id: "three",
   reader_ids: ["classic", "jungian"],
@@ -40,6 +42,7 @@ const reading = (patch: Partial<Reading> = {}): Reading => ({
   usage: { prompt_tokens: 0, completion_tokens: 0, cached_tokens: 0, calls: 0, estimated_calls: 0 },
   status: "drawing",
   error: null,
+  followups: [],
   ...patch,
 });
 
@@ -164,5 +167,33 @@ describe("ingest", () => {
     expect(ipc.get).toHaveBeenCalledWith("r1");
     await vi.waitFor(() => expect(useReading.getState().buffering).toBe(false));
     expect(useReading.getState().lastSeq).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe("daily", () => {
+  it("lá mới → luận giải ngay", async () => {
+    ipc.daily.mockResolvedValue({ reading: reading({ kind: "daily", spread_id: "one", status: "drawn", picks: [4] }), existing: false });
+    ipc.interpret.mockResolvedValue(1);
+    await useReading.getState().daily();
+    expect(ipc.interpret).toHaveBeenCalledWith("r1");
+    expect(useReading.getState().phase).toBe("interpreting");
+    expect(useReading.getState().busy).toBe(false);
+  });
+
+  it("đã có lá hôm nay → mở lại, không gọi AI", async () => {
+    const r = reading({ kind: "daily", status: "done" });
+    ipc.daily.mockResolvedValue({ reading: r, existing: true });
+    ipc.get.mockResolvedValue({ reading: r, attempt_id: 1, last_seq: 4, live: false });
+    await useReading.getState().daily();
+    expect(ipc.get).toHaveBeenCalledWith("r1");
+    expect(ipc.interpret).not.toHaveBeenCalled();
+    expect(useReading.getState().phase).toBe("done");
+  });
+
+  it("lỗi tạo → báo lỗi, không luận giải", async () => {
+    ipc.daily.mockRejectedValue({ kind: "invalid", message: "Chưa có thầy bói mặc định" });
+    await useReading.getState().daily();
+    expect(ipc.interpret).not.toHaveBeenCalled();
+    expect(useToast.getState().toasts).toHaveLength(1);
   });
 });

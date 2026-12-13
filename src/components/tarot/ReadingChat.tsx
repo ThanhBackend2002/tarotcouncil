@@ -25,9 +25,12 @@ function build(r: Reading, phase: Phase, readers: Record<RoleId, ReaderView>, sy
   const talked = phase === "interpreting" || phase === "done" || phase === "error" || phase === "cancelled";
   if (talked) {
     r.reader_ids.forEach((id) => out.push({ key: `r-${id}`, kind: "reader", id, view: readers[id] }));
-    if (synthesisRunning || synthesis) out.push({ key: "chief", kind: "chief", id: r.chief_reader_id, running: synthesisRunning, synthesis });
+    // Lá của ngày không có Trưởng thầy (synthesis chỉ là lời của thầy bói duy nhất).
+    if (r.kind !== "daily" && (synthesisRunning || synthesis))
+      out.push({ key: "chief", kind: "chief", id: r.chief_reader_id, running: synthesisRunning, synthesis });
   }
-  if (phase === "done") out.push({ key: "end", kind: "outcome", text: "Hội đồng đã luận xong.", tone: "success" });
+  if (phase === "done")
+    out.push({ key: "end", kind: "outcome", text: r.kind === "daily" ? "Đã có thông điệp hôm nay." : "Hội đồng đã luận xong.", tone: "success" });
   if (phase === "cancelled") out.push({ key: "end", kind: "outcome", text: "Đã dừng luận giải — các lá đã bốc vẫn được giữ.", tone: "neutral" });
   if (phase === "support") out.push({ key: "end", kind: "outcome", text: "Hội đồng tạm dừng và không hiển thị lời giải.", tone: "warning" });
   return out;

@@ -156,7 +156,15 @@ export function ReadingResult({ spread, animate }: { spread: Spread; animate: bo
       {synthesis && (
         <Panel className="space-y-2 border-amber-500/30 p-4">
           <h2 className="flex items-center gap-1.5 text-sm font-semibold text-amber-500">
-            <span aria-hidden>♛</span> Lời Trưởng Thầy
+            {reading.kind === "daily" ? (
+              <>
+                <span aria-hidden>☀</span> Thông điệp hôm nay
+              </>
+            ) : (
+              <>
+                <span aria-hidden>♛</span> Lời Trưởng Thầy
+              </>
+            )}
           </h2>
           <p className="text-sm leading-relaxed">{synthesis.summary}</p>
           {(

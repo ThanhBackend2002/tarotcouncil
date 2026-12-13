@@ -8,7 +8,28 @@ use uuid::Uuid;
 use crate::models::{CallUsage, TokenUsage};
 use crate::validate::{ReaderOutput, Synthesis};
 
-pub const READING_SCHEMA_VERSION: u32 = 1;
+/// v2: thêm `kind` (lá của ngày) và `followups` (hỏi tiếp). File v1 vẫn đọc được — trường thiếu nhận mặc định.
+pub const READING_SCHEMA_VERSION: u32 = 2;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ReadingKind {
+    #[default]
+    Normal,
+    /// Lá của ngày: trải 1 lá, 1 thầy bói, không có pha Trưởng thầy; tối đa 1 lượt mỗi ngày (giờ máy).
+    Daily,
+}
+
+/// 1 câu hỏi tiếp và lời đáp của Trưởng thầy (chỉ lưu khi đã qua cổng an toàn + hậu kiểm).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FollowUp {
+    pub question: String,
+    pub answer: String,
+    pub disclaimer: String,
+    #[serde(default)]
+    pub warnings: Vec<String>,
+    pub created_at: DateTime<Utc>,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -101,6 +122,7 @@ pub struct Reading {
     pub app_version: String,
     pub deck_version: u32,
 
+    pub kind: ReadingKind,
     pub question: String,
     pub spread_id: String,
     pub reader_ids: Vec<String>,
@@ -126,6 +148,9 @@ pub struct Reading {
     pub calls: Vec<CallUsage>,
     pub status: ReadingStatus,
     pub error: Option<String>,
+
+    // ── Hỏi tiếp (sau khi `done`) ──
+    pub followups: Vec<FollowUp>,
 }
 
 impl Default for Reading {
@@ -138,6 +163,7 @@ impl Default for Reading {
             updated_at: now,
             app_version: env!("CARGO_PKG_VERSION").into(),
             deck_version: 0,
+            kind: ReadingKind::Normal,
             question: String::new(),
             spread_id: String::new(),
             reader_ids: vec![],
@@ -158,6 +184,7 @@ impl Default for Reading {
             calls: vec![],
             status: ReadingStatus::Drawing,
             error: None,
+            followups: vec![],
         }
     }
 }
@@ -182,9 +209,31 @@ impl Reading {
         self.synthesis.as_ref().map(|s| s.summary.clone()).unwrap_or_default()
     }
 
+    /// Ai cần provider/model/key để luận giải: các thầy bói + Trưởng thầy (trừ lá của ngày).
+    pub fn participants(&self) -> Vec<String> {
+        let mut ids = self.reader_ids.clone();
+        if self.kind != ReadingKind::Daily {
+            ids.push(self.chief_reader_id.clone());
+        }
+        ids
+    }
+
+    /// Văn bản đưa vào FTS: tổng hợp + các câu hỏi tiếp và lời đáp.
+    pub fn search_text(&self) -> String {
+        let mut t = self.summary_text();
+        for f in &self.followups {
+            t.push('\n');
+            t.push_str(&f.question);
+            t.push('\n');
+            t.push_str(&f.answer);
+        }
+        t
+    }
+
     pub fn summary(&self) -> ReadingSummary {
         ReadingSummary {
             id: self.id,
+            kind: self.kind,
             created_at: self.created_at,
             question: self.question.clone(),
             spread_id: self.spread_id.clone(),
@@ -198,6 +247,9 @@ impl Reading {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ReadingSummary {
     pub id: Uuid,
+    /// `serde(default)`: summary_json cũ trong FTS (trước v2) không có trường này.
+    #[serde(default)]
+    pub kind: ReadingKind,
     pub created_at: DateTime<Utc>,
     pub question: String,
     pub spread_id: String,
@@ -226,5 +278,32 @@ mod tests {
         let r: Reading = serde_json::from_str(r#"{"id":"00000000-0000-0000-0000-000000000001","question":"q","status":"done","future_field":1}"#).unwrap();
         assert_eq!(r.status, ReadingStatus::Done);
         assert!(r.draws.is_empty() && r.synthesis.is_none());
+        assert_eq!(r.kind, ReadingKind::Normal);
+        assert!(r.followups.is_empty());
+    }
+
+    #[test]
+    fn summary_json_v1_without_kind_still_parses() {
+        let s: ReadingSummary = serde_json::from_str(
+            r#"{"id":"00000000-0000-0000-0000-000000000001","created_at":"2026-11-17T00:00:00Z","question":"q","spread_id":"three","status":"done","cards":[],"summary":"s"}"#,
+        )
+        .unwrap();
+        assert_eq!(s.kind, ReadingKind::Normal);
+    }
+
+    #[test]
+    fn search_text_includes_followups() {
+        let r = Reading {
+            followups: vec![FollowUp {
+                question: "Còn chuyện nhà?".into(),
+                answer: "Hãy lắng nghe.".into(),
+                disclaimer: String::new(),
+                warnings: vec![],
+                created_at: Utc::now(),
+            }],
+            ..Reading::default()
+        };
+        let t = r.search_text();
+        assert!(t.contains("Còn chuyện nhà?") && t.contains("Hãy lắng nghe."));
     }
 }

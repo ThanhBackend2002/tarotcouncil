@@ -276,6 +276,30 @@ async fn create_reading(
     }
 }
 
+#[derive(Serialize)]
+struct DailyResult {
+    reading: serde_json::Value,
+    /// Đã có lá của ngày hôm nay → UI mở lại, không gọi AI lần nữa.
+    existing: bool,
+}
+
+/// Lá của ngày (plan v4 §4): trả lượt đã có trong ngày (giờ máy) hoặc tạo mới — đã bốc sẵn 1 lá.
+#[tauri::command]
+async fn daily_reading(state: State<'_, AppState>) -> CmdResult<DailyResult> {
+    let journal = state.journal.clone();
+    let recent = run_blocking(move || journal.list(200)).await?;
+    if let Some(id) = table::todays_daily(&recent, chrono::Utc::now()) {
+        let r = load_reading(&state, id).await?;
+        return Ok(DailyResult { reading: r.public_view(), existing: true });
+    }
+    let cfg = state.config.read().await.clone();
+    let seed = draw::new_seed().map_err(CommandError::Internal)?;
+    let r = table::create_daily(&cfg, seed)?;
+    save_reading(&state, &r).await?;
+    log::info!("daily_reading {} reader={}", r.id, r.reader_ids.join(","));
+    Ok(DailyResult { reading: r.public_view(), existing: false })
+}
+
 /// Chạy `f` trên lượt đọc dưới lock của lượt đó, ghi atomic rồi mới trả kết quả.
 async fn mutate<T: Send + 'static>(
     state: &AppState,
@@ -348,9 +372,8 @@ async fn interpret_reading(state: State<'_, AppState>, reading_id: Uuid) -> CmdR
     let l = state.reading_lock(reading_id);
     let _g = l.lock().await;
     let mut r = load_reading(&state, reading_id).await?;
-    cfg.validate_ready(&r.reader_ids, &r.chief_reader_id).map_err(CommandError::Invalid)?;
-    let mut ids = r.reader_ids.clone();
-    ids.push(r.chief_reader_id.clone());
+    let ids = r.participants();
+    cfg.validate_participants(&ids).map_err(CommandError::Invalid)?;
     check_secrets_present(&state.secrets, &cfg, &ids)?;
     let attempt_id = table::begin_interpret(&mut r)?;
     save_reading(&state, &r).await?;
@@ -690,6 +713,7 @@ pub fn run() {
             get_deck,
             get_support_info,
             create_reading,
+            daily_reading,
             draw_card,
             auto_draw,
             reshuffle_reading,

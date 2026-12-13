@@ -9,6 +9,7 @@ const reading = (patch: Partial<Reading> = {}): Reading => ({
   updated_at: "2026-11-17T00:00:00Z",
   app_version: "0.1.0",
   deck_version: 1,
+  kind: "normal",
   question: "Công việc?",
   spread_id: "three",
   reader_ids: ["classic", "jungian"],
@@ -25,6 +26,7 @@ const reading = (patch: Partial<Reading> = {}): Reading => ({
   usage: { prompt_tokens: 0, completion_tokens: 0, cached_tokens: 0, calls: 0, estimated_calls: 0 },
   status: "interpreting",
   error: null,
+  followups: [],
   ...patch,
 });
 

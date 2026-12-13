@@ -44,7 +44,7 @@ pub struct ReaderOutput {
     pub crisis: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct Synthesis {
     pub summary: String,
     #[serde(default)]
