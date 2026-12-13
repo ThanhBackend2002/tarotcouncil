@@ -22,13 +22,12 @@ tokio = { version = "1", features = ["full"] }
 tokio-util = "0.7"                       # CancellationToken
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 
-# KHÔNG dùng native-tls/OpenSSL. `rustls-tls` = webpki roots (bundled),
-# `rustls-tls-native-roots` = đọc thêm cert store của OS (Windows/Linux) — cần cho
-# proxy doanh nghiệp có custom CA, vẫn không kéo OpenSSL.
-reqwest = { version = "0.12", default-features = false, features = [
+# KHÔNG dùng native-tls/OpenSSL. reqwest 0.13: `rustls` = rustls + aws-lc-rs + rustls-platform-verifier
+# (dùng cert store của OS, kể cả custom CA của proxy doanh nghiệp) — thay cho cặp
+# `rustls-tls` + `rustls-tls-native-roots` của 0.12. Không bật `system-proxy` để giữ hành vi cũ.
+reqwest = { version = "0.13", default-features = false, features = [
     "json",
-    "rustls-tls",
-    "rustls-tls-native-roots",
+    "rustls",
     "stream",
     "http2",
 ] }
@@ -42,7 +41,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "serd
 
 unicode-normalization = "0.1"
 # Index tìm kiếm (rebuild được) cho Nhật ký. `bundled` = tự build SQLite, có sẵn FTS5.
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 
 # Tráo bài tái lập được từ seed (plan §2 draw.rs): ChaCha20 + seed 32 byte từ OS.
 rand_chacha = "0.10"
