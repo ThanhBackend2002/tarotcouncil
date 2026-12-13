@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { BadgeCheck, FolderOpen, RefreshCw, Search, ShieldAlert, Trash } from "lucide-react";
+import { BadgeCheck, ChartColumn, FolderOpen, RefreshCw, Search, ShieldAlert, Sun, Trash } from "lucide-react";
 import type { ReadingSummary, Verification } from "../../lib/contracts";
 import { formatDate } from "../../lib/agents";
 import { inTauri, isCommandError, readingIpc } from "../../lib/ipc";
@@ -9,6 +9,7 @@ import { toast, toastError } from "../../store/toast";
 import { useUi } from "../../store/ui";
 import { Dialog } from "../Dialog";
 import { Badge, Button, Panel, StatusBadge } from "../ui";
+import { JournalStats } from "./JournalStats";
 
 /** Nhật ký lượt đọc (thay HistoryView): liệt kê, tìm không dấu (FTS), mở lại, kiểm chứng, xoá. */
 export function JournalView({ active }: { active: boolean }) {
@@ -22,6 +23,7 @@ export function JournalView({ active }: { active: boolean }) {
   const [loading, setLoading] = useState(false);
   const [verified, setVerified] = useState<Record<string, Verification>>({});
   const [confirm, setConfirm] = useState<ReadingSummary | null>(null);
+  const [stats, setStats] = useState(false);
 
   const refresh = useCallback(async (q: string) => {
     if (!inTauri()) return;
@@ -82,7 +84,18 @@ export function JournalView({ active }: { active: boolean }) {
           />
         </div>
         <Button size="sm" variant="ghost" icon={<RefreshCw className="size-3.5" />} loading={loading} onClick={() => void refresh(query)} title="Tải lại" />
+        <Button
+          size="sm"
+          variant={stats ? "primary" : "ghost"}
+          icon={<ChartColumn className="size-3.5" />}
+          aria-pressed={stats}
+          onClick={() => setStats((v) => !v)}
+        >
+          Thống kê
+        </Button>
       </div>
+
+      {stats && active && <JournalStats />}
 
       {items.length === 0 && !loading && (
         <p className="py-12 text-center text-sm text-fg-subtle">{query ? "Không tìm thấy lượt đọc nào." : "Chưa có lượt đọc nào."}</p>
@@ -96,8 +109,9 @@ export function JournalView({ active }: { active: boolean }) {
               <Panel className="space-y-1.5 p-3">
                 <div className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
-                    <p className="text-[11px] text-fg-subtle">
-                      {formatDate(r.created_at)} · {spreadOf(spreads, r.spread_id)?.name_vi ?? r.spread_id}
+                    <p className="flex items-center gap-1 text-[11px] text-fg-subtle">
+                      {r.kind === "daily" && <Sun className="size-3" aria-label="Lá của ngày" />}
+                      {formatDate(r.created_at)} · {r.kind === "daily" ? "Lá của ngày" : (spreadOf(spreads, r.spread_id)?.name_vi ?? r.spread_id)}
                     </p>
                     <p className="font-medium break-words">“{r.question}”</p>
                   </div>
