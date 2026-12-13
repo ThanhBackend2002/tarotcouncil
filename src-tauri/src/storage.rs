@@ -137,6 +137,22 @@ pub(crate) mod tests {
         Storage::with_root(dir).unwrap()
     }
 
+    /// Chốt vị trí dữ liệu theo README (đổi = người dùng "mất" Nhật ký và cấu hình).
+    /// Chạy trên cả 3 OS trong CI; bắt lỗi khi nâng `dirs` đổi thư mục.
+    #[test]
+    fn default_root_matches_documented_location() {
+        let root = default_root().unwrap();
+        assert!(root.ends_with(APP_DIR), "{root:?}");
+        let parent = root.parent().unwrap().to_string_lossy().replace('\\', "/");
+        if cfg!(target_os = "macos") {
+            assert!(parent.ends_with("Library/Application Support"), "{parent}");
+        } else if cfg!(windows) {
+            assert!(parent.ends_with("AppData/Roaming"), "{parent}");
+        } else if std::env::var_os("XDG_CONFIG_HOME").is_none() {
+            assert!(parent.ends_with(".config"), "{parent}");
+        }
+    }
+
     #[test]
     fn config_roundtrip_and_corruption_recovery() {
         let s = tmp_storage();
