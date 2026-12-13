@@ -3,7 +3,7 @@ name = "tarotcouncil"
 version = "0.1.0"
 description = "TarotCouncil — hội đồng thầy bói AI đọc bài tarot"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.88"
 
 [lib]
 # `_lib` suffix tránh xung đột tên giữa lib và bin trên Windows (cargo issue #8519)
@@ -48,15 +48,12 @@ rand_chacha = "0.10"
 rand_core = "0.10"
 getrandom = "0.4"
 
-# Keyring của hệ điều hành (secrets.rs). keyring v3 KHÔNG bật feature = mock không lưu gì
-# → bật backend thật theo từng OS. Linux/BSD: Secret Service qua zbus (thuần Rust, không cần
-# libdbus-dev / openssl headers khi build trên Linux/WSL), runtime async-io, mã hoá crypto-rust.
-[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
-keyring = { version = "=3.6.3", features = ["apple-native"] }
-[target.'cfg(windows)'.dependencies]
-keyring = { version = "=3.6.3", features = ["windows-native"] }
-[target.'cfg(any(target_os = "linux", target_os = "freebsd", target_os = "openbsd"))'.dependencies]
-keyring = { version = "=3.6.3", features = ["async-secret-service", "async-io", "crypto-rust"] }
+# Keyring của hệ điều hành (secrets.rs). keyring 4 + feature mặc định `v1` = API Entry kiểu v3,
+# tự chọn store theo OS: macOS Keychain, Windows Credential Manager, Linux Secret Service qua zbus
+# với `crypto-rust` (thuần Rust, không cần libdbus-dev / openssl headers). Định danh mục
+# (service/account, target `{user}.{service}`, thuộc tính service+username) giữ như 3.6.3 nên
+# key đã lưu vẫn đọc được — đã kiểm chứng 2 chiều trên macOS Keychain.
+keyring = "4.2"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["full", "test-util"] }

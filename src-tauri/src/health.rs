@@ -122,7 +122,7 @@ pub async fn check_roles(http: &reqwest::Client, cfg: &AppConfig, role_ids: Opti
     // (provider_id, model) → role ids
     let mut groups: BTreeMap<(String, String), Vec<String>> = BTreeMap::new();
     let mut out = Vec::new();
-    for r in cfg.roles.iter().filter(|r| role_ids.map_or(true, |ids| ids.contains(&r.id))) {
+    for r in cfg.roles.iter().filter(|r| role_ids.is_none_or(|ids| ids.contains(&r.id))) {
         if cfg.provider(&r.provider_id).is_none() || r.model.trim().is_empty() {
             out.push(ModelHealth {
                 provider_id: r.provider_id.clone(),
