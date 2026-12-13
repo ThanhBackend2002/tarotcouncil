@@ -138,7 +138,9 @@ function Message({ m, reading, resolve }: { m: Msg; reading: Reading; resolve: R
           <p className="text-sm text-fg-subtle">đang chờ tới lượt…</p>
         ) : v.status === "thinking" ? (
           <p className="flex items-center gap-1.5 text-sm text-fg-muted">
-            <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> đang suy ngẫm…{v.chars ? ` (${v.chars.toLocaleString("vi-VN")} ký tự)` : ""}
+            <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> đang suy ngẫm…
+            {/* Bộ đếm đổi liên tục trong vùng aria-live → ẩn với trình đọc màn hình để không đọc lại mãi. */}
+            {v.chars ? <span aria-hidden>({v.chars.toLocaleString("vi-VN")} ký tự)</span> : null}
           </p>
         ) : v.status === "failed" ? (
           <p className="flex gap-1.5 text-sm text-warn">

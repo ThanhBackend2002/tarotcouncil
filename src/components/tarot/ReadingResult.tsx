@@ -5,7 +5,7 @@ import { useCatalog } from "../../store/catalog";
 import { unconfirmed, useFlight, useLanded } from "../../store/flight";
 import { useReading } from "../../store/reading";
 import { Badge, Panel, cx } from "../ui";
-import { TarotCard } from "./TarotCard";
+import { TarotCard, drawLabel } from "./TarotCard";
 
 /** Bàn trải: chiều cao chuẩn hoá của mặt bàn so với chiều rộng (khung 16:10). */
 const BOARD_ASPECT = 10 / 16;
@@ -117,7 +117,7 @@ function CardReference({ card, draw, hint }: { card: Card | undefined; draw: Dra
   const kw = card ? (draw.reversed ? card.keywords_reversed : card.keywords_upright) : [];
   return (
     <Panel className="p-3">
-      <article aria-label={`${draw.position_label_vi}: ${draw.name_vi}`} className="flex gap-3">
+      <article aria-label={drawLabel(draw)} className="flex gap-3">
         <img
           src={cardImage(draw.art_key)}
           alt=""
