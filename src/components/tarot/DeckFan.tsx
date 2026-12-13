@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { motion } from "motion/react";
 import { Shuffle, WandSparkles } from "lucide-react";
 import type { Spread } from "../../lib/contracts";
+import { fanKeyAction, snapCursor } from "../../lib/fanNav";
 import { boxOf, unconfirmed, useFlight } from "../../store/flight";
 import { SHUFFLE_MS, useReading } from "../../store/reading";
 import { Button } from "../ui";
@@ -79,7 +80,8 @@ export function DeckFan({ spread, animate }: { spread: Spread; animate: boolean 
 
   // Con trỏ luôn nằm trên 1 lá còn lại.
   useEffect(() => {
-    if (remaining.length && !remaining.includes(cursor)) setCursor(remaining.find((i) => i > cursor) ?? remaining.at(-1)!);
+    const snapped = snapCursor(remaining, cursor);
+    if (snapped !== cursor) setCursor(snapped);
   }, [remaining, cursor]);
 
   if (!reading) return null;
@@ -126,32 +128,12 @@ export function DeckFan({ spread, animate }: { spread: Spread; animate: boolean 
   };
 
   const onKey = (e: KeyboardEvent) => {
-    const pos = remaining.indexOf(cursor);
-    const move = (d: number) => {
-      e.preventDefault();
-      setKbActive(true);
-      const n = remaining[Math.min(remaining.length - 1, Math.max(0, pos + d))];
-      if (n !== undefined) setCursor(n);
-    };
-    switch (e.key) {
-      case "ArrowRight":
-        return move(1);
-      case "ArrowLeft":
-        return move(-1);
-      case "PageDown":
-        return move(10);
-      case "PageUp":
-        return move(-10);
-      case "Home":
-        return move(-DECK);
-      case "End":
-        return move(DECK);
-      case "Enter":
-      case " ":
-        e.preventDefault();
-        setKbActive(true);
-        onPick(cursor);
-    }
+    const act = fanKeyAction(e.key, remaining, cursor);
+    if (!act) return;
+    e.preventDefault();
+    setKbActive(true);
+    if (act.kind === "move") setCursor(act.to);
+    else onPick(act.index);
   };
 
   const center = width / 2 - CARD_W / 2;
