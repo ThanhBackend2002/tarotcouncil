@@ -14,6 +14,7 @@ Kế hoạch: [plancouncil-a1654060-v3.md](plancouncil-a1654060-v3.md) · [upgra
 | M2 | Trải 3/5 lá, 1–4 thầy bói + Trưởng thầy, `DeckFan`, `ReadingRoom`, Nhật ký + FTS5, khôi phục sau crash, `verify_reading` | ✅ |
 | M3 | Celtic Cross, hiệu ứng tráo / lật | ✅ |
 | M4 | Nâng dependency (TS 7, motion 15, reqwest 0.13, keyring 4, rand 0.10, edition 2024…), CI `verify` 3 OS, Dependabot — [plan v4](upgrade-plan-v4.md) | ✅ (chờ CI chạy lần đầu) |
+| M5 | Cảnh báo `http://` trên UI, test frontend (12 → 37), rà a11y quạt bài / hội thoại | 🟡 phần code xong — còn `support.json` và review 156 nghĩa (việc của người) |
 
 **Khác plan (đã thống nhất):** dùng ảnh Rider–Waite–Smith 1909 (public domain) thay cho lá pixel-art tự sinh —
 nên không có bước "22 sprite Major"; thêm 2 kiểu trải 5 lá (Tình cảm, Công việc).
