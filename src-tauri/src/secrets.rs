@@ -611,10 +611,10 @@ impl Secrets {
         inner.legacy = legacy;
         inner.issues.remove(&acct);
         drop(inner);
-        if storage != KeyStorage::Keyring {
-            if let Err(e) = self.store.delete(&acct) {
-                log::warn!("không xoá được bản cũ của '{acct}' trong keyring: {e}");
-            }
+        if storage != KeyStorage::Keyring
+            && let Err(e) = self.store.delete(&acct)
+        {
+            log::warn!("không xoá được bản cũ của '{acct}' trong keyring: {e}");
         }
         *cfg = next;
         Ok(storage)

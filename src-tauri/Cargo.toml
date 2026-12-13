@@ -2,7 +2,7 @@
 name = "tarotcouncil"
 version = "0.1.0"
 description = "TarotCouncil — hội đồng thầy bói AI đọc bài tarot"
-edition = "2021"
+edition = "2024"
 rust-version = "1.88"
 
 [lib]

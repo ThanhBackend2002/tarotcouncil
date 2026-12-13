@@ -92,10 +92,10 @@ impl Journal {
     pub fn save(&self, r: &Reading) -> Result<(), StorageError> {
         let bytes = serde_json::to_vec_pretty(r)?;
         write_atomic(&self.storage.reading_path(r.id), &bytes, false)?;
-        if let Some(c) = self.idx() {
-            if let Err(e) = upsert(&c, r) {
-                log::warn!("cập nhật FTS cho {} thất bại: {e}", r.id);
-            }
+        if let Some(c) = self.idx()
+            && let Err(e) = upsert(&c, r)
+        {
+            log::warn!("cập nhật FTS cho {} thất bại: {e}", r.id);
         }
         Ok(())
     }
@@ -115,10 +115,10 @@ impl Journal {
             Err(e) if e.kind() == io::ErrorKind::NotFound => false,
             Err(e) => return Err(e.into()),
         };
-        if let Some(c) = self.idx() {
-            if let Err(e) = c.execute("DELETE FROM readings_fts WHERE id = ?1", params![id.to_string()]) {
-                log::warn!("xoá dòng FTS {id} thất bại: {e}");
-            }
+        if let Some(c) = self.idx()
+            && let Err(e) = c.execute("DELETE FROM readings_fts WHERE id = ?1", params![id.to_string()])
+        {
+            log::warn!("xoá dòng FTS {id} thất bại: {e}");
         }
         Ok(existed)
     }

@@ -16,7 +16,7 @@ TarotCouncil là fork của PlanCouncil (`https://github.com/ThanhBackend2002/pl
 | `src-tauri/src/cost.rs` | Tính trên danh sách `CallUsage` của lượt đọc (bỏ theo vòng/scope của council). |
 | `src-tauri/src/health.rs` | Nguyên bản (role = thầy bói). |
 | `src-tauri/src/normalize.rs` | Nguyên bản. |
-| `src-tauri/src/secrets.rs` | Bỏ target web search, service keyring `com.tarotcouncil.app`, `set_secret` từ chối chế độ `file`. |
+| `src-tauri/src/secrets.rs` | Bỏ target web search, service keyring `com.tarotcouncil.app`, `set_secret` từ chối chế độ `file`. Từ v4/M4: crate `keyring` 4 (API `v1`, không đổi code) và một chỗ gộp `if` thành let-chain (edition 2024). |
 | `src-tauri/src/test_support.rs` | Nguyên bản. |
 | `src/lib/pixel.ts`, `src/components/PixelCharacter.tsx` | `AgentStatus` khai báo tại chỗ (store session đã bỏ). |
 
