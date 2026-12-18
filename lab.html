@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nocturne · M9</title>
+  </head>
+  <body>
+    <main id="lab">
+      <header>
+        <div class="signature"><span>✧</span> Nocturne <small>M9</small></div>
+        <nav aria-label="Cảnh mẫu" id="scenes">
+          <button value="one">Cận cảnh</button><button value="three" aria-pressed="true">Ba lá</button>
+          <button value="fan">Quạt 78</button><button value="celtic">Celtic Cross</button>
+        </nav>
+        <div class="controls">
+          <button id="light" aria-pressed="true">☼ Ánh nến</button>
+          <select id="engine" aria-label="Bộ dựng hình"><option value="gpu">WebGL 2</option><option value="dom">Nhẹ · DOM</option><option value="old">Bàn 0.2 · đối chiếu</option></select>
+        </div>
+      </header>
+      <section id="table" aria-label="Bàn bài mẫu">
+        <div class="heading"><small id="kicker"></small><h1 id="title"></h1></div>
+        <div id="stage"></div>
+        <div class="actions">
+          <p id="hint" aria-live="polite"></p>
+          <div class="controls">
+            <button id="flip">Lật bài</button>
+            <button id="angle">Nghiêng 15°</button>
+            <button id="edge">Xem cạnh</button>
+            <button id="reset">Đặt lại</button>
+          </div>
+        </div>
+      </section>
+      <footer>
+        <span id="status" role="status">Đang chuẩn bị bàn bài…</span>
+        <div class="controls">
+          <button id="loss">Thử mất GPU</button>
+          <button id="bench">Đo 30 giây</button>
+        </div>
+      </footer>
+    </main>
+    <script type="module" src="/src/scene/lab.ts"></script>
+  </body>
+</html>

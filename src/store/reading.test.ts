@@ -115,6 +115,32 @@ describe("draw", () => {
   });
 });
 
+describe('Nocturne · đồng bộ lượt', () => {
+  it('không ghi đè lượt mới bằng kết quả bốc đến muộn', async () => {
+    let reply!: (v: unknown) => void;
+    useReading.setState({ reading: reading(), phase: 'drawing' });
+    ipc.draw.mockReturnValueOnce(new Promise(resolve => { reply = resolve; }));
+    const pending = useReading.getState().draw(12);
+    ipc.get.mockResolvedValueOnce({ reading: reading({ id: 'new' }), attempt_id: 0, last_seq: 0, live: false });
+    await useReading.getState().open('new');
+    reply({ reading: reading({ picks: [12] }) });
+    expect(await pending).toBe(false);
+    expect(useReading.getState().reading?.id).toBe('new');
+  });
+
+  it('hiện hỏi tiếp ngay khi hoàn tất dù phản hồi interpret tới sau event', async () => {
+    let reply!: (v: number) => void;
+    useReading.setState({ reading: reading({ status: 'drawn' }), phase: 'drawing' });
+    ipc.interpret.mockReturnValueOnce(new Promise<number>(resolve => { reply = resolve; }));
+    const pending = useReading.getState().interpret();
+    useReading.getState().ingest(env(1, { type: 'reading_done' }));
+    reply(1);
+    await pending;
+    expect(useReading.getState().phase).toBe('done');
+    expect(useReading.getState().reading?.status).toBe('done');
+  });
+});
+
 describe("interpret", () => {
   it("chưa đồng ý quyền riêng tư → mở hộp thoại, không báo lỗi", async () => {
     useReading.setState({ reading: reading(), phase: "drawing" });

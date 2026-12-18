@@ -37,7 +37,7 @@ interface ReadingStore extends LiveState {
   followup: (question: string) => Promise<boolean>;
   draw: (fanIndex: number) => Promise<boolean>;
   autoDraw: () => Promise<void>;
-  reshuffle: () => Promise<void>;
+  reshuffle: (animate?: boolean) => Promise<void>;
   interpret: () => Promise<void>;
   setPrivacyPrompt: (v: boolean) => void;
   cancel: () => Promise<void>;
@@ -49,30 +49,34 @@ interface ReadingStore extends LiveState {
 const base = { ...EMPTY, buffering: false, buffer: [] as ReadingEnvelope[], busy: false, askingFollowup: false, privacyPrompt: false };
 
 export const useReading = create<ReadingStore>((set, get) => {
-  /** Cập nhật bản ghi sau thao tác bốc bài (không đụng tới seq). */
+  // Opening history or returning home invalidates pending IPC responses (even for the same id).
+  let generation = 0;
   const adopt = (r: Reading) => set((s) => ({ ...fromReading(r, s.lastSeq), buffering: false, buffer: [] }));
 
-  const guard = async (title: string, f: () => Promise<void>) => {
-    if (get().busy) return;
+  const guard = async (title: string, f: (current: () => boolean) => Promise<void>) => {
+    if (get().busy || get().buffering) return;
+    const ticket = generation;
+    const current = () => ticket === generation;
     set({ busy: true });
     try {
-      await f();
+      await f(current);
     } catch (e) {
-      toastError(e, title);
+      if (current()) toastError(e, title);
     } finally {
-      set({ busy: false });
+      if (current()) set({ busy: false });
     }
   };
 
   return {
     ...base,
 
-    ask: () => set({ ...base, phase: "asking" }),
-    reset: () => set({ ...base }),
+    ask: () => { generation++; set({ ...base, phase: "asking" }); },
+    reset: () => { generation++; set({ ...base }); },
 
     start: (question, spreadId, readerIds, animate) =>
-      guard("Không tạo được lượt đọc", async () => {
+      guard("Không tạo được lượt đọc", async current => {
         const res = await readingIpc.create(question, spreadId, readerIds);
+        if (!current()) return;
         if (res.blocked || !res.reading) {
           useUi.getState().openSupport("blocked");
           return;
@@ -80,15 +84,17 @@ export const useReading = create<ReadingStore>((set, get) => {
         const r = res.reading;
         set({ ...fromReading(r, 0), phase: "shuffling", buffering: false, buffer: [] });
         await new Promise((ok) => setTimeout(ok, animate ? SHUFFLE_MS : 0));
-        if (get().reading?.id === r.id) set({ phase: "drawing" });
+        if (current()) set({ phase: "drawing" });
       }),
 
     daily: async () => {
-      if (get().busy) return;
+      if (get().busy || get().buffering) return;
+      const ticket = generation;
       set({ busy: true });
       let created: Reading | null = null;
       try {
         const res = await readingIpc.daily();
+        if (ticket !== generation) return;
         if (res.existing) {
           set({ busy: false });
           await get().open(res.reading.id);
@@ -99,7 +105,7 @@ export const useReading = create<ReadingStore>((set, get) => {
       } catch (e) {
         toastError(e, "Không mở được lá của ngày");
       } finally {
-        set({ busy: false });
+        if (ticket === generation) set({ busy: false });
       }
       // Ngoài vùng busy: `interpret` tự giữ cờ busy của nó.
       if (created) await get().interpret();
@@ -108,9 +114,11 @@ export const useReading = create<ReadingStore>((set, get) => {
     followup: async (question) => {
       const r = get().reading;
       if (!r || get().askingFollowup) return false;
+      const ticket = generation;
       set({ askingFollowup: true });
       try {
         const res = await readingIpc.askFollowup(r.id, question);
+        if (ticket !== generation) return false;
         if (res.blocked) {
           useUi.getState().openSupport(res.blocked === "self_harm" ? "blocked" : "crisis");
           return false;
@@ -122,16 +130,18 @@ export const useReading = create<ReadingStore>((set, get) => {
         toastError(e, "Chưa hỏi tiếp được");
         return false;
       } finally {
-        set({ askingFollowup: false });
+        if (ticket === generation) set({ askingFollowup: false });
       }
     },
 
     draw: async (fanIndex) => {
       const r = get().reading;
-      if (!r || get().busy) return false;
+      if (!r || get().busy || get().buffering) return false;
+      const ticket = generation;
       set({ busy: true });
       try {
         const res = await readingIpc.draw(r.id, fanIndex);
+        if (ticket !== generation) return false;
         adopt(res.reading);
         return true;
       } catch (e) {
@@ -139,34 +149,38 @@ export const useReading = create<ReadingStore>((set, get) => {
         toastError(e, "Không bốc được lá");
         return false;
       } finally {
-        set({ busy: false });
+        if (ticket === generation) set({ busy: false });
       }
     },
 
     autoDraw: () =>
-      guard("Không bốc tự động được", async () => {
+      guard("Không bốc tự động được", async current => {
         const r = get().reading;
-        if (r) adopt(await readingIpc.autoDraw(r.id));
+        if (!r) return;
+        const result = await readingIpc.autoDraw(r.id);
+        if (current()) adopt(result);
       }),
 
-    reshuffle: () =>
-      guard("Không tráo lại được", async () => {
+    reshuffle: (animate = true) =>
+      guard("Không tráo lại được", async current => {
         const r = get().reading;
         if (!r) return;
         const next = await readingIpc.reshuffle(r.id);
+        if (!current()) return;
         set({ ...fromReading(next, get().lastSeq), phase: "shuffling" });
-        await new Promise((ok) => setTimeout(ok, SHUFFLE_MS));
-        if (get().reading?.id === next.id) set({ phase: "drawing" });
+        await new Promise((ok) => setTimeout(ok, animate ? SHUFFLE_MS : 0));
+        if (current()) set({ phase: "drawing" });
       }),
 
     interpret: () =>
-      guard("Không bắt đầu luận giải được", async () => {
+      guard("Không bắt đầu luận giải được", async current => {
         const r = get().reading;
         if (!r) return;
         try {
           const attempt = await readingIpc.interpret(r.id);
+          if (!current()) return;
           set((s) =>
-            s.attemptId >= attempt && s.phase === "interpreting"
+            s.attemptId >= attempt
               ? {}
               : {
                   phase: "interpreting",
@@ -178,7 +192,7 @@ export const useReading = create<ReadingStore>((set, get) => {
                 },
           );
         } catch (e) {
-          if (isCommandError(e) && e.kind === "privacy_required") {
+          if (current() && isCommandError(e) && e.kind === "privacy_required") {
             set({ privacyPrompt: true });
             return;
           }
@@ -199,11 +213,14 @@ export const useReading = create<ReadingStore>((set, get) => {
     },
 
     open: async (id) => {
+      const ticket = ++generation;
       set({ ...base, phase: "interpreting", buffering: true });
       try {
         const snap = await readingIpc.get(id);
+        if (ticket !== generation) return;
         set((s) => ({ ...replay(snap, s.buffer), buffering: false, buffer: [] }));
       } catch (e) {
+        if (ticket !== generation) return;
         set({ ...base });
         toastError(e, "Không mở được lượt đọc");
       }
@@ -230,13 +247,16 @@ export const useReading = create<ReadingStore>((set, get) => {
     resync: async () => {
       const r = get().reading;
       if (!r) return;
+      const ticket = generation;
       try {
         const snap = await readingIpc.get(r.id);
+        if (ticket !== generation) return;
         set((s) => {
           const next = replay(snap, s.buffer);
           return { ...next, buffering: false, buffer: [] };
         });
       } catch (e) {
+        if (ticket !== generation) return;
         set({ buffering: false, buffer: [] });
         toastError(e, "Không đồng bộ lại được lượt đọc");
       }

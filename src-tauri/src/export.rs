@@ -199,4 +199,22 @@ mod tests {
         let n = file_name(&done());
         assert!(n.starts_with("tarot-") && n.ends_with(".md") && n.len() == "tarot-2026-12-13-12345678.md".len(), "{n}");
     }
+
+    #[test]
+    fn custom_spread_exports_from_snapshot_name() {
+        let cfg = crate::config::AppConfig::default();
+        let Created::Reading(r) =
+            table::create(&cfg, "Công việc sắp tới?", &spreads::fixtures::sample(), &[crate::roster::CLASSIC_READER.into()], [1; 32]).unwrap()
+        else {
+            panic!()
+        };
+        let mut r = *r;
+        table::auto_draw(&mut r).unwrap();
+        r.synthesis = Some(Synthesis { summary: "Tổng hợp.".into(), ..Synthesis::default() });
+        r.status = ReadingStatus::Done;
+        let spread = spreads::for_reading(&r).expect("snapshot hợp lệ");
+        let md = markdown(&r, &spread).unwrap();
+        assert!(md.contains("- Kiểu trải: Ba bước nhỏ"), "{md}");
+        assert!(spreads::get(&r.spread_id).is_none(), "id đã chụp không nằm trong danh sách dựng sẵn");
+    }
 }

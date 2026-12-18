@@ -24,6 +24,7 @@ use uuid::Uuid;
 
 use crate::normalize::{fold, fold_query};
 use crate::reading::{Reading, ReadingStatus, ReadingSummary};
+use crate::reading_meta::{MetaError, MetaPatch, MetaStore, ReadingMeta};
 use crate::storage::{write_atomic, Storage, StorageError};
 
 const INDEX_FILE: &str = "journal.sqlite";
@@ -45,6 +46,8 @@ impl From<rusqlite::Error> for JournalError {
 pub struct Journal {
     storage: Storage,
     index: Option<Mutex<Connection>>,
+    /// Ghim / thẻ / ghi chú riêng (tách khỏi JSON lượt đọc, xem `reading_meta.rs`).
+    meta: MetaStore,
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -80,7 +83,26 @@ impl Journal {
                 None
             }
         };
-        Self { storage, index }
+        let meta = MetaStore::new(storage.root());
+        Self { storage, index, meta }
+    }
+
+    pub fn meta(&self) -> &MetaStore {
+        &self.meta
+    }
+
+    pub fn get_meta(&self, id: Uuid) -> ReadingMeta {
+        let _g = self.meta.lock();
+        self.meta.get_unlocked(id)
+    }
+
+    /// Chỉ ghi cho lượt còn tồn tại; chung mutex với `delete` nên không tạo lại meta mồ côi.
+    pub fn set_meta(&self, id: Uuid, patch: MetaPatch) -> Result<ReadingMeta, MetaError> {
+        let _g = self.meta.lock();
+        if !self.storage.reading_path(id).exists() {
+            return Err(MetaError::NotFound(id));
+        }
+        self.meta.apply_unlocked(id, patch)
     }
 
     fn idx(&self) -> Option<MutexGuard<'_, Connection>> {
@@ -109,7 +131,9 @@ impl Journal {
     }
 
     /// Xoá file JSON + dòng FTS tương ứng.
+    /// Xoá luôn ghim / thẻ / ghi chú của lượt đó (lỗi xoá meta được trả về — gọi lại sẽ thử tiếp).
     pub fn delete(&self, id: Uuid) -> Result<bool, StorageError> {
+        let _g = self.meta.lock();
         let existed = match fs::remove_file(self.storage.reading_path(id)) {
             Ok(()) => true,
             Err(e) if e.kind() == io::ErrorKind::NotFound => false,
@@ -120,6 +144,7 @@ impl Journal {
         {
             log::warn!("xoá dòng FTS {id} thất bại: {e}");
         }
+        self.meta.remove_unlocked(id)?;
         Ok(existed)
     }
 
@@ -173,6 +198,10 @@ impl Journal {
 
     /// Dựng lại index từ file nếu thiếu hoặc lệch (id / updated_at khác nhau).
     pub fn sync(&self) -> SyncReport {
+        let pruned = self.meta.prune(|id| self.storage.reading_path(id).exists());
+        if pruned > 0 {
+            log::info!("đã dọn {pruned} file ghi chú/thẻ mồ côi");
+        }
         let Some(c) = self.idx() else { return SyncReport::default() };
         let files = self.scan_files();
         let want: BTreeMap<String, String> = files.iter().map(|r| (r.id.to_string(), ts(&r.updated_at))).collect();

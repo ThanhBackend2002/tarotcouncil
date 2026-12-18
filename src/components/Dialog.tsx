@@ -91,7 +91,7 @@ export function Dialog({
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
         className={cx(
-          "relative w-full max-w-lg rounded-xl border bg-surface p-5 shadow-2xl shadow-black/60 focus:outline-none",
+          "relative max-h-[92svh] w-full max-w-lg overflow-y-auto rounded-xl border bg-surface p-5 shadow-2xl shadow-black/60 focus:outline-none",
           tone === "warning" ? "border-warn-line" : tone === "danger" ? "border-danger-line" : "border-line-strong",
           className,
         )}

@@ -1,0 +1,4 @@
+# `cargo run` / `tauri dev` trên macOS: ký binary bằng chứng chỉ dev cố định để Keychain
+# không hỏi mật khẩu sau mỗi lần build lại. Xem scripts/dev-sign-run.sh.
+[target.'cfg(target_os = "macos")']
+runner = "../scripts/dev-sign-run.sh"

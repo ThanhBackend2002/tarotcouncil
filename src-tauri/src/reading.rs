@@ -6,10 +6,15 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::models::{CallUsage, TokenUsage};
+use crate::spreads::SpreadSnapshot;
 use crate::validate::{ReaderOutput, Synthesis};
 
 /// v2: thêm `kind` (lá của ngày) và `followups` (hỏi tiếp). File v1 vẫn đọc được — trường thiếu nhận mặc định.
 pub const READING_SCHEMA_VERSION: u32 = 2;
+
+/// Lượt đọc có `spread_snapshot` (trải riêng, M15) ghi `schema_version` 3. Chỉ thêm trường tuỳ chọn:
+/// KHÔNG migration, file v1/v2 đọc nguyên trạng và không bị ghi lại chỉ vì được xem.
+pub const CUSTOM_SPREAD_SCHEMA_VERSION: u32 = 3;
 
 /// Số câu hỏi tiếp tối đa cho 1 lượt đọc (plan v4 §5).
 pub const MAX_FOLLOWUPS: usize = 3;
@@ -127,7 +132,10 @@ pub struct Reading {
 
     pub kind: ReadingKind,
     pub question: String,
+    /// Kiểu dựng sẵn ("three"…) hoặc `custom-<hash>` của trải riêng (khi đó `spread_snapshot` có mặt).
     pub spread_id: String,
+    /// Bản chụp BẤT BIẾN của trải riêng, đã kiểm tra lúc tạo. Mở lại / xác minh / luận / xuất chỉ dùng bản này.
+    pub spread_snapshot: Option<SpreadSnapshot>,
     pub reader_ids: Vec<String>,
     pub chief_reader_id: String,
     pub cast: Vec<CastMember>,
@@ -169,6 +177,7 @@ impl Default for Reading {
             kind: ReadingKind::Normal,
             question: String::new(),
             spread_id: String::new(),
+            spread_snapshot: None,
             reader_ids: vec![],
             chief_reader_id: String::new(),
             cast: vec![],
@@ -291,6 +300,16 @@ mod tests {
         assert!(r.draws.is_empty() && r.synthesis.is_none());
         assert_eq!(r.kind, ReadingKind::Normal);
         assert!(r.followups.is_empty());
+        assert!(r.spread_snapshot.is_none(), "file cũ không có snapshot");
+    }
+
+    #[test]
+    fn public_view_keeps_spread_snapshot_for_the_ui() {
+        let snap = crate::spreads::parse_definition(&crate::spreads::fixtures::sample()).unwrap().snapshot;
+        let r = Reading { spread_id: snap.id(), spread_snapshot: Some(snap), ..Reading::default() };
+        let v = r.public_view();
+        assert_eq!(v["spread_snapshot"]["positions"].as_array().map(Vec::len), Some(3));
+        assert_eq!(v["spread_snapshot"]["version"], 1);
     }
 
     #[test]

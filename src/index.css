@@ -1,4 +1,9 @@
 @import "tailwindcss";
+@import "@fontsource/be-vietnam-pro/latin-400.css";
+@import "@fontsource/be-vietnam-pro/vietnamese-400.css";
+@import "@fontsource/be-vietnam-pro/latin-600.css";
+@import "@fontsource/be-vietnam-pro/vietnamese-600.css";
+@import "./nocturne.css";
 
 /* `dark:` theo theme của app (data-theme trên <html>), không theo hệ điều hành. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
@@ -50,6 +55,7 @@
   --color-info-line: var(--info-line);
 
   /* font-ui / font-code; font-sans / font-mono của Tailwind trỏ về cùng bộ font. */
+  --font-serif: 'Noto Serif Variable', Georgia, serif;
   --font-ui: var(--font-ui-stack);
   --font-code: var(--font-code-stack);
   --font-sans: var(--font-ui-stack);

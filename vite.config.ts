@@ -5,7 +5,8 @@ import tailwindcss from "@tailwindcss/vite";
 const host = process.env.TAURI_DEV_HOST;
 
 // https://v2.tauri.app/start/frontend/vite/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  cacheDir: mode === 'lab' ? 'node_modules/.vite-m9' : undefined,
   plugins: [react(), tailwindcss()],
   clearScreen: false,
   server: {
@@ -23,4 +24,4 @@ export default defineConfig({
     minify: !process.env.TAURI_ENV_DEBUG,
     sourcemap: !!process.env.TAURI_ENV_DEBUG,
   },
-});
+}));

@@ -19,10 +19,12 @@ mod models;
 mod normalize;
 mod prompts;
 mod reading;
+mod reading_meta;
 mod reading_orchestrator;
 mod roster;
 mod safety;
 mod secrets;
+mod share_png;
 mod spreads;
 mod storage;
 mod support;
@@ -232,6 +234,15 @@ fn default_roles() -> Vec<config::RoleDef> {
 #[tauri::command]
 fn list_spreads() -> Vec<&'static spreads::Spread> {
     spreads::all().iter().collect()
+}
+
+#[tauri::command]
+fn validate_spread(definition: String) -> CmdResult<Option<spreads::Spread>> {
+    match spreads::parse_definition(&definition) {
+        Ok(parsed) => Ok(Some(parsed.snapshot.to_spread())),
+        Err(spreads::SpreadError::Blocked) => Ok(None),
+        Err(spreads::SpreadError::Invalid(message)) => Err(CommandError::Invalid(message)),
+    }
 }
 
 #[tauri::command]
@@ -466,8 +477,8 @@ fn cancel_reading(state: State<'_, AppState>, reading_id: Uuid) -> bool {
 async fn export_reading(app: AppHandle, state: State<'_, AppState>, reading_id: Uuid) -> CmdResult<Option<String>> {
     use tauri_plugin_dialog::DialogExt;
     let r = load_reading(&state, reading_id).await?;
-    let spread = spreads::get(&r.spread_id).ok_or_else(|| CommandError::Invalid("Kiểu trải không còn tồn tại".into()))?;
-    let md = export::markdown(&r, spread).map_err(|e| CommandError::Invalid(e.to_string()))?;
+    let spread = spreads::for_reading(&r).ok_or_else(|| CommandError::Invalid("Kiểu trải không còn tồn tại".into()))?;
+    let md = export::markdown(&r, &spread).map_err(|e| CommandError::Invalid(e.to_string()))?;
     let name = export::file_name(&r);
     let picked = run_blocking(move || {
         app.dialog().file().set_title("Xuất lượt đọc").set_file_name(name).add_filter("Markdown", &["md"]).blocking_save_file()
@@ -709,8 +720,28 @@ async fn delete_leftover_files(state: State<'_, AppState>, files: Vec<String>) -
 
 // ───────────────────────────── Entry ─────────────────────────────
 
+#[cfg(debug_assertions)]
+#[tauri::command]
+fn lab_report(message: String) {
+    println!("M9: {message:?}");
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    // Lab chỉ có dữ liệu tĩnh: không mở khoá, phục hồi Nhật ký hay đăng ký lệnh ghi.
+    #[cfg(debug_assertions)]
+    if std::env::args_os().any(|arg| arg == "--nocturne-lab") {
+        let mut lab = context;
+        let window = &mut lab.config_mut().app.windows[0];
+        let bench = std::env::args_os().any(|arg| arg == "--bench-m9");
+        window.url = tauri::WebviewUrl::App(if bench { "lab.html?bench" } else { "lab.html" }.into());
+        window.title = "Nocturne · M9".into();
+        return tauri::Builder::default()
+            .invoke_handler(tauri::generate_handler![list_spreads, lab_report])
+            .run(lab)
+            .expect("error running Nocturne lab");
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(
@@ -780,6 +811,7 @@ pub fn run() {
             acknowledge_privacy,
             default_roles,
             list_spreads,
+            validate_spread,
             get_deck,
             get_support_info,
             create_reading,
@@ -792,9 +824,13 @@ pub fn run() {
             ask_followup,
             list_readings,
             search_readings,
+            reading_meta::journal_overview,
+            reading_meta::get_reading_meta,
+            reading_meta::set_reading_meta,
             get_reading,
             delete_reading,
             export_reading,
+            share_png::export_share_png,
             verify_reading,
             get_usage,
             open_log_dir,
@@ -806,7 +842,7 @@ pub fn run() {
             secret_status,
             delete_leftover_files,
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running TarotCouncil");
 }
 

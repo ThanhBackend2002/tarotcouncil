@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from "react";
-import type { Card, Draw, Spread } from "../../lib/contracts";
-import { cardImage } from "../../lib/cardArt";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Draw, Spread } from "../../lib/contracts";
+import { pickPosition, positionEntries, showDebate } from "../../lib/councilView";
 import { useCatalog } from "../../store/catalog";
+import { useResolver } from "../../store/config";
 import { unconfirmed, useFlight, useLanded } from "../../store/flight";
 import { useReading } from "../../store/reading";
-import { Badge, Panel, cx } from "../ui";
+import { cx } from "../ui";
 import { FollowUpPanel } from "./FollowUpPanel";
-import { TarotCard, drawLabel } from "./TarotCard";
+import { PositionDetail, PositionPicker, SummarySection, SupportNotice, type PickerItem } from "./ResultSections";
+import { TarotCard } from "./TarotCard";
 
 /** Bàn trải: chiều cao chuẩn hoá của mặt bàn so với chiều rộng (khung 16:10). */
 const BOARD_ASPECT = 10 / 16;
@@ -114,90 +116,70 @@ export function SpreadBoard({
   );
 }
 
-function CardReference({ card, draw, hint }: { card: Card | undefined; draw: Draw; hint?: string }) {
-  const kw = card ? (draw.reversed ? card.keywords_reversed : card.keywords_upright) : [];
-  return (
-    <Panel className="p-3">
-      <article aria-label={drawLabel(draw)} className="flex gap-3">
-        <img
-          src={cardImage(draw.art_key)}
-          alt=""
-          className={cx("h-24 shrink-0 rounded-sm object-cover shadow", draw.reversed && "rotate-180")}
-          style={{ aspectRatio: "35 / 60" }}
-        />
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="text-[11px] tracking-wide text-fg-subtle uppercase">
-            {draw.position + 1}. {draw.position_label_vi}
-            {hint && <span className="normal-case"> — {hint}</span>}
-          </p>
-          <h3 className="font-semibold">
-            {draw.name_vi} <span className="text-xs font-normal text-fg-muted">({draw.name_en})</span>{" "}
-            <Badge tone={draw.reversed ? "warning" : "success"}>{draw.reversed ? "Ngược" : "Xuôi"}</Badge>
-          </h3>
-          {kw.length > 0 && <p className="text-xs text-fg-subtle">{kw.join(" · ")}</p>}
-          {card && <p className="text-sm leading-relaxed text-fg-soft">{draw.reversed ? card.meaning_reversed : card.meaning_upright}</p>}
-        </div>
-      </article>
-    </Panel>
-  );
-}
-
-/** Cột phải (vị trí PlanViewer của PlanCouncil): bàn trải lá lớn, lời Trưởng Thầy, nghĩa gốc từng lá. */
-export function ReadingResult({ spread, animate }: { spread: Spread; animate: boolean }) {
+/**
+ * Trang chữ của kết quả (plan v5 §2 — "Hội đồng và kết quả"). KHÔNG dựng lại bàn trải: bàn tương tác nằm ở nơi khác.
+ * Tổng kết → đồng thuận/khác biệt → việc có thể thử, rồi chọn một lá để so các góc nhìn cạnh nhau.
+ *
+ * `selected` = chỉ số VỊ TRÍ (không phải `fan_index`). Có `onSelect` thì cha quản lý lựa chọn (đồng bộ với bàn);
+ * không có thì tự giữ trạng thái cục bộ.
+ */
+export function ReadingResult({
+  spread,
+  animate,
+  selected,
+  onSelect,
+}: {
+  spread: Spread;
+  animate: boolean;
+  selected?: number;
+  onSelect?: (index: number) => void;
+}) {
   const reading = useReading((s) => s.reading);
   const synthesis = useReading((s) => s.synthesis);
+  const synthesisRunning = useReading((s) => s.synthesisRunning);
   const phase = useReading((s) => s.phase);
+  const readers = useReading((s) => s.readers);
   const byId = useCatalog((c) => c.byId);
   const landed = useLanded(reading?.draws ?? []);
+  const resolve = useResolver(reading?.cast);
+  const [local, setLocal] = useState<number | null>(null);
+
+  const items: PickerItem[] = useMemo(
+    () => spread.positions.map((p) => ({ index: p.index, label: p.label_vi, draw: landed.find((d) => d.position === p.index) ?? null })),
+    [spread, landed],
+  );
+  const current = pickPosition(selected ?? local, landed);
+  const draw = current == null ? null : (landed.find((d) => d.position === current) ?? null);
+  const entries = useMemo(() => (reading && draw ? positionEntries(reading, draw, readers, phase) : []), [reading, draw, readers, phase]);
+
   if (!reading) return null;
+  if (phase === "support" || reading.status === "support") return <SupportNotice />;
+
+  const choose = (i: number) => {
+    setLocal(i);
+    onSelect?.(i);
+  };
+  const debate = showDebate(reading, readers);
+  const chiefName = reading.kind === "daily" ? "" : resolve(reading.chief_reader_id).name;
+  const showFollowUp = phase === "done" && reading.status === "done";
 
   return (
-    <div className="space-y-3">
-      <SpreadBoard spread={spread} animate={animate} />
+    <div className="mx-auto max-w-[68ch] min-w-0 space-y-8 pb-6 [text-wrap:pretty]" data-animate={animate ? "on" : "off"}>
+      <SummarySection reading={reading} phase={phase} synthesis={synthesis} synthesisRunning={synthesisRunning} debate={debate} chiefName={chiefName} />
 
-      {synthesis && (
-        <Panel className="space-y-2 border-amber-500/30 p-4">
-          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-amber-500">
-            {reading.kind === "daily" ? (
-              <>
-                <span aria-hidden>☀</span> Thông điệp hôm nay
-              </>
-            ) : (
-              <>
-                <span aria-hidden>♛</span> Lời Trưởng Thầy
-              </>
-            )}
-          </h2>
-          <p className="text-sm leading-relaxed">{synthesis.summary}</p>
-          {(
-            [
-              ["Hội đồng đồng thuận", synthesis.agreements],
-              ["Các cách hiểu khác nhau", synthesis.divergences],
-              ["Lời khuyên", synthesis.advice],
-            ] as const
-          ).map(([title, items]) =>
-            items.length ? (
-              <div key={title}>
-                <h3 className="text-xs font-medium text-fg-muted">{title}</h3>
-                <ul className="mt-0.5 list-disc space-y-0.5 pl-5 text-sm text-fg-soft">
-                  {items.map((x, i) => (
-                    <li key={i}>{x}</li>
-                  ))}
-                </ul>
-              </div>
-            ) : null,
-          )}
-          <p className="border-t border-line pt-2 text-[11px] text-fg-subtle italic">{synthesis.disclaimer}</p>
-        </Panel>
-      )}
+      <section className="space-y-4" aria-label="Từng lá">
+        <div className="space-y-2">
+          <h2 className="font-serif text-lg font-semibold">Đọc theo từng lá</h2>
+          <PositionPicker items={items} selected={current} onSelect={choose} />
+        </div>
+        {draw ? (
+          <PositionDetail draw={draw} card={byId.get(draw.card_id)} spread={spread} entries={entries} resolve={resolve} />
+        ) : (
+          <p className="text-sm text-fg-subtle">Bốc lá từ quạt bài để đặt lên bàn trải; lá nào mở mặt sẽ đọc được ở đây.</p>
+        )}
+      </section>
 
-      {phase === "done" && reading.status === "done" && <FollowUpPanel reading={reading} />}
-
-      {landed.length > 0 && <h2 className="px-1 text-xs font-medium tracking-wide text-fg-muted uppercase">Nghĩa gốc các lá</h2>}
-      {landed.map((d) => (
-        <CardReference key={d.position} card={byId.get(d.card_id)} draw={d} hint={spread.positions[d.position]?.meaning_hint} />
-      ))}
-      {reading.draws.length === 0 && <p className="px-1 text-sm text-fg-subtle">Bốc lá từ quạt bài để đặt lên bàn trải.</p>}
+      {showFollowUp && <FollowUpPanel reading={reading} />}
     </div>
   );
 }

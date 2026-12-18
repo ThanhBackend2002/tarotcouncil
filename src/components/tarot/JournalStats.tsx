@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ReadingSummary } from "../../lib/contracts";
 import { inTauri, readingIpc } from "../../lib/ipc";
 import { journalStats, type Bucket } from "../../lib/journalStats";
-import { spreadOf, useCatalog } from "../../store/catalog";
+import { spreadName, useCatalog } from "../../store/catalog";
 import { toastError } from "../../store/toast";
 import { Panel } from "../ui";
 
@@ -95,7 +95,7 @@ export function JournalStats() {
           title="Lá xuất hiện nhiều nhất"
           rows={st.topCards.map((c) => ({ label: c.name, count: c.count, note: c.reversed ? `${c.reversed} ngược` : undefined }))}
         />
-        <RankBars title="Theo kiểu trải" rows={st.bySpread.map((b) => ({ label: spreadOf(spreads, b.key)?.name_vi ?? b.key, count: b.count }))} />
+        <RankBars title="Theo kiểu trải" rows={st.bySpread.map((b) => ({ label: spreadName(spreads, b.key), count: b.count }))} />
       </div>
       <MonthColumns buckets={st.byMonth} />
       <p className="text-[11px] text-fg-subtle">

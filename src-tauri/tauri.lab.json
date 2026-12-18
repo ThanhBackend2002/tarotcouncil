@@ -1,0 +1,6 @@
+{
+  "build": {
+    "beforeDevCommand": "npm run dev -- --mode lab --port 1429",
+    "devUrl": "http://localhost:1429"
+  }
+}

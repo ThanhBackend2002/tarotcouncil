@@ -1,59 +1,25 @@
-import { BookOpen, LifeBuoy, NotebookPen, Settings } from "lucide-react";
-import { useShallow } from "zustand/react/shallow";
-import { useUi, type Tab } from "../store/ui";
-import { cx } from "./ui";
+import { BookOpen, Layers, LifeBuoy, NotebookPen, Settings } from 'lucide-react';
+import { useUi, type Tab } from '../store/ui';
 
-const TABS: { id: Tab; label: string; icon: typeof BookOpen }[] = [
-  { id: "reading", label: "Bàn đọc bài", icon: BookOpen },
-  { id: "journal", label: "Nhật ký", icon: NotebookPen },
-  { id: "settings", label: "Cài đặt", icon: Settings },
+const tabs: [Tab, string, typeof BookOpen][] = [
+  ['reading', 'Bàn bài', Layers], ['journal', 'Nhật ký', NotebookPen], ['library', 'Thư viện', BookOpen], ['settings', 'Cài đặt', Settings],
 ];
 
 export function Header() {
-  const { tab, setTab, openSupport } = useUi(useShallow((s) => ({ tab: s.tab, setTab: s.setTab, openSupport: s.openSupport })));
-
-  return (
-    <header className="flex h-12 shrink-0 items-center gap-6 border-b border-line bg-canvas px-4">
-      <div className="flex items-center gap-2">
-        <div
-          className="grid size-6 place-items-center rounded-control bg-gradient-to-br from-violet-600 to-amber-500 text-[13px] text-white"
-          aria-hidden
-        >
-          ☾
-        </div>
-        <span className="text-sm font-semibold tracking-tight">TarotCouncil</span>
-      </div>
-
-      <nav className="flex items-center gap-1" aria-label="Điều hướng">
-        {TABS.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setTab(id)}
-            aria-current={tab === id ? "page" : undefined}
-            className={cx(
-              "inline-flex h-8 items-center gap-1.5 rounded-control px-3 text-sm transition-colors",
-              tab === id ? "bg-surface-2 text-fg" : "text-fg-muted hover:bg-surface hover:text-fg-soft",
-            )}
-          >
-            <Icon className="size-4" />
-            {label}
-          </button>
-        ))}
-      </nav>
-
-      <div className="ml-auto flex items-center gap-3 text-xs text-fg-muted">
-        <span className="hidden md:inline">Chỉ mang tính giải trí</span>
-        {/* Plan §5: lối vào hỗ trợ luôn hiển thị trên mọi màn hình. */}
-        <button
-          type="button"
-          onClick={() => openSupport("manual")}
-          className="inline-flex h-8 items-center gap-1.5 rounded-control px-3 text-sm text-warn hover:bg-warn-subtle"
-        >
-          <LifeBuoy className="size-4" />
-          Cần hỗ trợ?
-        </button>
-      </div>
-    </header>
-  );
+  const { tab, setTab, openSupport } = useUi();
+  return <header className="tc-header">
+    <div className="flex items-center gap-2 font-serif text-xl tracking-tight">
+      <svg aria-hidden viewBox="0 0 40 40" className="size-9 text-accent-fg" fill="none" stroke="currentColor">
+        <circle cx="20" cy="20" r="15"/><path d="M20 0Q22 18 38 20Q22 22 20 40Q18 22 2 20Q18 18 20 0ZM8 8L32 32M32 8L8 32"/><circle cx="20" cy="20" r="4" fill="currentColor"/>
+      </svg>TarotCouncil
+    </div>
+    <nav aria-label="Điều hướng" className="flex items-stretch gap-1 self-stretch">
+      {tabs.map(([id, title, Icon]) => <button key={id} onClick={() => setTab(id)} aria-current={id === tab ? 'page' : undefined}>
+        <Icon aria-hidden className="size-4"/>{title}
+      </button>)}
+    </nav>
+    <button className="flex items-center gap-2 text-sm text-fg-muted hover:text-accent-fg" onClick={() => openSupport('manual')}>
+      <LifeBuoy className="size-4"/>Cần hỗ trợ?
+    </button>
+  </header>;
 }

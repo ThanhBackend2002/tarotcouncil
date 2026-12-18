@@ -3,7 +3,17 @@
 Ứng dụng desktop bốc bài và luận giải tarot: bạn nhập câu hỏi, chọn kiểu trải, tự bốc lá từ bộ bài đã tráo,
 rồi một "hội đồng thầy bói" AI luận giải và Trưởng thầy tổng hợp. Chỉ mang tính giải trí.
 
-Kế hoạch: [plancouncil-a1654060-v3.md](plancouncil-a1654060-v3.md) · [upgrade-plan-v4.md](upgrade-plan-v4.md) · Đồng bộ upstream: [UPSTREAM.md](UPSTREAM.md)
+Kế hoạch: [plancouncil-a1654060-v3.md](plancouncil-a1654060-v3.md) · [upgrade-plan-v4.md](upgrade-plan-v4.md) · [v5 — Nocturne (đề xuất bàn bài 3D)](upgrade-plan-v5.md) · Đồng bộ upstream: [UPSTREAM.md](UPSTREAM.md)
+
+## Nocturne · 0.4.0 nội bộ
+
+[Trang đầu](docs/nocturne/home.jpg) · [Bốc bài](docs/nocturne/draw.jpg) · [Xem nghĩa](docs/nocturne/result.jpg) · [Thư viện](docs/nocturne/library.jpg)
+
+- **Thử bàn bài**: ba lá cố định, không ghi Nhật ký hay gọi AI. Lượt thật có thể bốc mà không cần key. Bấm **Mời hội đồng luận giải** để gọi AI. **Lá của ngày** vẫn có thể tự luận giải nếu đã đồng ý trước đó.
+- **Cài đặt → Giao diện**: chọn WebGL Cao/Cân bằng, Nhẹ (DOM), hoặc Tự động. Tự động ưu tiên Cân bằng trên Mac có ít nhất 4 luồng và Nhẹ ở nơi khác. Dùng nút mặt trời/trăng trên bàn; âm thanh mặc định tắt. Bàn pixel chỉ áp dụng cho mẫu dựng sẵn.
+- **Trải riêng**: nhân bản mẫu, kéo hoặc dùng phím mũi tên để đặt 1–10 lá. Mẫu lưu trong localStorage của WebView; mỗi lượt riêng giữ bản chụp trong JSON. Đổi hoặc xóa mẫu không làm đổi lịch sử.
+- **Nhật ký**: ghim, thẻ, ghi chú cục bộ trong `reading_meta/` (không mã hóa). Không gửi ghi chú cho AI hay đưa vào ảnh và Markdown. Xóa lượt cũng xóa ghi chú của lượt. Danh sách mới lấy tối đa 5.000 lượt gần nhất; thống kê lấy 1.000 lượt. Khi sao lưu, giữ cả thư mục `readings/` và `reading_meta/`.
+- **Xuất ảnh**: kiểm tra bản xem trước và nhãn vị trí trước khi lưu. Câu hỏi tắt sẵn. **Thư viện** tra cứu 78 lá không cần kết nối mạng.
 
 ## Trạng thái
 
@@ -53,6 +63,8 @@ Dữ liệu lưu tại `%APPDATA%\tarotcouncil\` (Windows), `~/Library/Applicati
 ```sh
 npm ci
 npm run tauri dev      # chạy app
+npm run lab:m9         # bàn thử WebGL/DOM độc lập, chỉ dùng dữ liệu mẫu
+npm run lab:m9 -- --bench-m9  # thay lệnh trên để đo tự động 6 cảnh × 30 giây
 npm run verify         # cargo test + clippy -D warnings + vitest + tsc
 npm run build:win      # hoặc build:mac / build:linux
 ```
@@ -62,8 +74,8 @@ npm run build:win      # hoặc build:mac / build:linux
 
 ## Phát hành
 
-Bản 0.2.0 **chưa được phát hành**: cần `support.json` có mục đã xác minh và review 156 nghĩa xong (xem dưới).
-Khi đủ điều kiện: push tag `v0.2.0` → workflow `Build apps` dựng bộ cài cho 3 OS (mục Artifacts).
+Bản 0.4.0 **chưa được phát hành**: cần `support.json` có mục đã xác minh, review 156 nghĩa, thử nghiệm trên 3 hệ điều hành và chuẩn bị chứng chỉ (xem dưới).
+Khi đủ điều kiện: push tag `v0.4.0` → workflow `Build apps` dựng bộ cài cho 3 OS (mục Artifacts).
 
 Các bước cần chứng chỉ / khoá của chủ dự án (không commit vào repo, đặt trong GitHub Secrets):
 

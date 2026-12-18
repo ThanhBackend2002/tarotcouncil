@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-export type Tab = "reading" | "journal" | "settings";
+export type Tab = "reading" | "journal" | "library" | "settings";
 export type ThemePref = "system" | "dark" | "light";
 export type MotionPref = "system" | "on" | "off";
 export type SupportMode = "manual" | "blocked" | "crisis";

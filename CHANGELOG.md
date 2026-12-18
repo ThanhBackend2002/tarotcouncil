@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 — Nocturne · bản thử nội bộ, chưa phát hành
+
+- Giao diện sáng/tối, phông chữ Việt đóng gói cục bộ, bản thử ba lá không gọi AI.
+- Bàn WebGL 2 hoặc DOM, mặt lưng ép kim, ánh nến/trăng, âm thanh tùy chọn, xem gần và chọn theo số. Giữ tùy chọn bàn pixel với mẫu có sẵn.
+- Hội đồng theo từng lá, tóm tắt và chi phí. Đồng bộ trạng thái hoàn tất để hỏi tiếp ngay; bỏ phản hồi cũ khi đổi lượt.
+- Nhật ký có ghim, thẻ và ghi chú riêng lưu cục bộ; tìm không dấu; thư viện 78 lá. Xuất PNG có xem trước, mặc định không thêm câu hỏi.
+- Trải riêng 1–10 lá, lưu bản chụp cùng lượt (schema 3 cho trải riêng). Đọc tiếp dữ liệu cũ mà không cần chuyển đổi hàng loạt.
+- Xem [plan v5](upgrade-plan-v5.md) và các điều kiện phát hành trong [README](README.md#phát-hành).
+
 ## 0.2.0 — chưa phát hành
 
 Theo [plan v4](upgrade-plan-v4.md) (M4–M8).

@@ -1,10 +1,11 @@
 {
   "name": "tarotcouncil",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "lab:m9": "tauri dev --config src-tauri/tauri.lab.json -- -- --nocturne-lab",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
@@ -17,12 +18,15 @@
     "build:linux": "tauri build --bundles deb,rpm,appimage"
   },
   "dependencies": {
+    "@fontsource-variable/noto-serif": "5.3.1",
+    "@fontsource/be-vietnam-pro": "5.3.1",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-log": "^2.10.2",
     "lucide-react": "^1.91.0",
     "motion": "^15.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "three": "0.180.0",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
@@ -30,6 +34,7 @@
     "@tauri-apps/cli": "^2.13.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "0.180.0",
     "@vitejs/plugin-react": "^6.3.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",

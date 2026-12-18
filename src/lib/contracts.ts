@@ -222,7 +222,27 @@ export interface SpreadPosition {
   rotation: number;
 }
 
-export interface Spread { id: string; name_vi: string; description_vi: string; positions: SpreadPosition[] }
+export interface Spread {
+  id: string;
+  name_vi: string;
+  description_vi: string;
+  positions: SpreadPosition[];
+  /** Trải riêng (M15). Với trải riêng chưa gửi cho Rust, `id` là chuỗi định nghĩa `custom.v1.…` — KHÔNG hiển thị. */
+  custom?: boolean;
+}
+
+/** Bản chụp bất biến của trải riêng, lưu cùng lượt đọc (mirror `SpreadSnapshot` trong spreads.rs). */
+export interface SpreadSnapshot {
+  version: number;
+  /** Checksum toàn vẹn (không phải mật mã). */
+  hash: string;
+  name_vi: string;
+  description_vi: string;
+  positions: SpreadPosition[];
+}
+
+/** `custom.v1.…` (định nghĩa chưa lưu) hoặc `custom-<hash>` (đã chụp snapshot trong lượt đọc). */
+export const isCustomSpreadId = (id: string | undefined | null): boolean => !!id && (id.startsWith("custom.") || id.startsWith("custom-"));
 
 // ───────────────────────────── Lượt đọc — mirror reading.rs / validate.rs ─────────────────────────────
 
@@ -275,6 +295,8 @@ export interface Reading {
   kind: ReadingKind;
   question: string;
   spread_id: string;
+  /** Chỉ có với trải riêng (`spread_id` dạng `custom-…`); không có ở lượt cũ (v1/v2). */
+  spread_snapshot?: SpreadSnapshot | null;
   reader_ids: RoleId[];
   chief_reader_id: RoleId;
   cast: CastMember[];

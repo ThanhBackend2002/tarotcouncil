@@ -7,6 +7,8 @@ import { useShallow } from "zustand/react/shallow";
 import { useUi, type MotionPref, type ThemePref } from "../../store/ui";
 import { Panel, cx } from "../ui";
 import { SectionTitle } from "./fields";
+import { useExperience, type Quality } from '../../store/experience';
+import { paperSound } from '../../scene/sound';
 
 interface Choice<T extends string> {
   id: T;
@@ -80,6 +82,7 @@ function RadioCards<T extends string>({
 }
 
 export function InterfaceTab() {
+  const options = useExperience();
   const { theme, setTheme, resolvedTheme, reducedMotion, setReducedMotion, motionReduced } = useUi(
     useShallow((s) => ({
       theme: s.theme,
@@ -97,10 +100,24 @@ export function InterfaceTab() {
         <SectionTitle title="Giao diện" desc="Áp dụng ngay và lưu trên máy này, không cần bấm Lưu." />
         <RadioCards name="theme" legend="Theme" choices={THEMES} value={theme} onChange={setTheme} />
         <p className="mt-2 text-[11px] text-fg-subtle">
-          Đang dùng: <b className="text-fg-soft">{resolvedTheme === "dark" ? "Tối" : "Sáng"}</b>. Phòng đọc bài pixel luôn giữ nền tối riêng.
+          Đang dùng: <b className="text-fg-soft">{resolvedTheme === "dark" ? "Tối" : "Sáng"}</b>. Mặt bàn bài luôn giữ nền tối riêng.
         </p>
       </Panel>
 
+      <Panel className="p-4">
+        <SectionTitle title="Bàn bài Nocturne" desc="Tự động dùng WebGL cân bằng trên máy Mac tương thích, DOM trên các máy khác. Nếu mất WebGL, bàn sẽ tự chuyển sang Nhẹ." />
+        <label className="flex flex-wrap items-center gap-4 text-sm">Chất lượng
+          <select className="rounded-control border border-line-strong bg-surface-2 px-3 py-2" value={options.quality} onChange={e => options.patch({ quality: e.target.value as Quality })}>
+            <option value="auto">Tự động</option><option value="high">Cao · WebGL 2</option><option value="balanced">Cân bằng · WebGL 2</option><option value="light">Nhẹ · DOM</option>
+          </select>
+        </label>
+        <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+          <label><input type="checkbox" checked={options.warm} onChange={e => options.patch({ warm: e.target.checked })} /> Ánh nến thay cho ánh trăng</label>
+          <label><input type="checkbox" checked={options.sound} onChange={e => { options.patch({ sound: e.target.checked }); if (e.target.checked) paperSound(); }} /> Âm thanh tráo và bốc bài</label>
+          <label><input type="checkbox" checked={options.ambient} onChange={e => options.patch({ ambient: e.target.checked })} /> Âm nền khi bốc bài</label>
+          <label><input type="checkbox" checked={options.classic} onChange={e => options.patch({ classic: e.target.checked })} /> Bàn pixel cũ cho kiểu trải có sẵn</label>
+        </div>
+      </Panel>
       <Panel className="p-4">
         <SectionTitle title="Chuyển động" desc="Giảm hoạt ảnh cho người nhạy cảm với chuyển động hoặc máy yếu." />
         <RadioCards name="motion" legend="Giảm chuyển động" choices={MOTIONS} value={reducedMotion} onChange={setReducedMotion} />

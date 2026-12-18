@@ -1,169 +1,112 @@
-import { useEffect, useMemo, useState } from "react";
-import { KeyRound, Shuffle, Sun } from "lucide-react";
-import type { RoleId, Spread } from "../../lib/contracts";
-import { useCatalog } from "../../store/catalog";
-import { hasUsableKeys, useConfig, useResolver } from "../../store/config";
-import { useReading } from "../../store/reading";
-import { useUi } from "../../store/ui";
-import { PixelPortrait } from "../PixelCharacter";
-import { Button, Panel, cx } from "../ui";
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, Check, ChevronDown, PencilRuler, RotateCcw, Sun, Sparkles } from 'lucide-react';
+import type { RoleId, Spread } from '../../lib/contracts';
+import { estimateReading } from '../../lib/estimate';
+import { readingIpc } from '../../lib/ipc';
+import { useCatalog } from '../../store/catalog';
+import { hasUsableKeys, useConfig } from '../../store/config';
+import { useReading } from '../../store/reading';
+import { useUi } from '../../store/ui';
+import { Button } from '../ui';
+import { useExperience } from '../../store/experience';
+import { backImage, velvet } from '../../scene/Surface';
+import { paperSound } from '../../scene/sound';
+import { TableOptions } from './Ritual';
+import { SpreadEditor } from './SpreadEditor';
 
-const MAX_READERS = 4;
-const Q_MIN = 3;
-const Q_MAX = 500;
+const titles: Record<string, string> = { one: 'Thông điệp', three: 'Dòng thời gian', love5: 'Tình cảm', career5: 'Công việc', celtic: 'Celtic Cross' };
+const samples = ['Lúc này, điều gì đáng để mình dành thời gian?', 'Mình cần nhìn lại điều gì trong mối quan hệ này?', 'Mình nên chuẩn bị gì cho bước tiếp theo trong công việc?'];
 
-/** Sơ đồ thu nhỏ vị trí các lá của kiểu trải. */
-function SpreadDiagram({ spread }: { spread: Spread }) {
-  return (
-    <div className="relative h-14 w-20 shrink-0 rounded-sm bg-violet-950/60" aria-hidden>
-      {spread.positions.map((p) => (
-        <span
-          key={p.index}
-          className="absolute h-[18px] w-[11px] -translate-x-1/2 -translate-y-1/2 rounded-[2px] border border-amber-300/70 bg-violet-800"
-          style={{ left: `${8 + p.x * 84}%`, top: `${12 + p.y * 76}%`, rotate: `${p.rotation}deg` }}
-        />
-      ))}
-    </div>
-  );
+function Diagram({ spread }: { spread: Spread }) {
+  return <span className="tc-diagram" aria-hidden>{spread.positions.map(p => <i key={p.index} style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, rotate: `${p.rotation}deg` }} />)}</span>;
 }
 
-export function AskPanel({ animate }: { animate: boolean }) {
-  const config = useConfig((s) => s.config);
-  const spreads = useCatalog((s) => s.spreads);
-  const start = useReading((s) => s.start);
-  const daily = useReading((s) => s.daily);
-  const busy = useReading((s) => s.busy);
-  const openSettings = useUi((s) => s.openSettings);
-  const resolve = useResolver();
-
-  const [question, setQuestion] = useState("");
-  const [spreadId, setSpreadId] = useState<string>("");
-  const [readers, setReaders] = useState<RoleId[]>([]);
-
-  // Mặc định theo Cài đặt → Đọc bài (chỉ áp lần đầu có config).
-  useEffect(() => {
-    if (!config) return;
-    setSpreadId((s) => s || config.tarot.default_spread);
-    setReaders((r) => (r.length ? r : config.tarot.default_readers));
-  }, [config]);
-
-  const candidates = useMemo(() => (config ? config.roles.filter((r) => r.id !== config.tarot.chief_reader_id) : []), [config]);
+export function AskPanel({ animate, demo, onDemo }: { animate: boolean; demo?: boolean; onDemo?: () => void }) {
+  const config = useConfig(s => s.config);
+  const { spreads, deck, load, loading } = useCatalog();
+  const { start, daily, busy, open } = useReading();
+  const { openSettings, tab } = useUi();
+  const warm = useExperience(s => s.warm);
+  const [question, setQuestion] = useState('');
+  const [choice, choose] = useState<Spread>();
+  const [readers, setReaders] = useState<RoleId[]>();
+  const [editing, edit] = useState(false);
+  const [resume, setResume] = useState<string>();
+  const [sample, setSample] = useState(0);
   const q = question.trim();
-  const qOk = q.length >= Q_MIN && q.length <= Q_MAX;
-  const ready = !!config && config.providers.length > 0 && hasUsableKeys(config, readers);
-  const canStart = qOk && !!spreadId && readers.length > 0 && !busy;
-
-  const toggle = (id: RoleId) =>
-    setReaders((r) => (r.includes(id) ? r.filter((x) => x !== id) : r.length >= MAX_READERS ? r : [...r, id]));
-
-  return (
-    <div className="mx-auto max-w-3xl space-y-4 p-6">
-      <header className="text-center">
-        <p className="text-xs tracking-[0.3em] text-accent-fg uppercase">Hội đồng thầy bói</p>
-        <h1 className="mt-1 text-2xl font-semibold">Bạn muốn hỏi điều gì?</h1>
-        <p className="mt-1 text-sm text-fg-muted">Tĩnh tâm một chút, rồi viết câu hỏi của bạn. Lượt đọc chỉ mang tính giải trí.</p>
-      </header>
-
-      {!ready && config && (
-        <p className="flex flex-wrap items-center gap-2 rounded-control border border-warn-line bg-warn-subtle px-3 py-2 text-sm text-warn">
-          Vẫn bốc bài được, nhưng để hội đồng luận giải cần provider + API key cho các thầy bói đã chọn.
-          <Button size="sm" icon={<KeyRound className="size-3.5" />} onClick={() => openSettings("providers")}>
-            Cài đặt provider
-          </Button>
-        </p>
-      )}
-
-      <Panel className="space-y-2 p-4">
-        <label htmlFor="question" className="text-sm font-medium">
-          Câu hỏi
-        </label>
-        <textarea
-          id="question"
-          value={question}
-          onChange={(e) => setQuestion(e.target.value.slice(0, Q_MAX))}
-          rows={3}
-          placeholder="Ví dụ: Tôi nên chuẩn bị gì cho công việc mới?"
-          aria-describedby="question-hint"
-          className="w-full resize-none rounded-control border border-line-strong bg-surface px-3 py-2 text-sm focus:border-accent focus:outline-none"
-        />
-        <p id="question-hint" className={cx("text-right text-[11px]", qOk || !q ? "text-fg-subtle" : "text-warn")}>
-          {q.length}/{Q_MAX} {q && q.length < Q_MIN ? `· cần ít nhất ${Q_MIN} ký tự` : ""}
-        </p>
-      </Panel>
-
-      <Panel className="p-4">
-        <fieldset>
-          <legend className="mb-2 text-sm font-medium">Kiểu trải</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {spreads.map((s) => (
-              <label
-                key={s.id}
-                className={cx(
-                  "flex cursor-pointer items-center gap-3 rounded-control border p-2.5 transition-colors",
-                  spreadId === s.id ? "border-accent bg-accent-subtle" : "border-line hover:border-line-strong",
-                )}
-              >
-                <input type="radio" name="spread" value={s.id} checked={spreadId === s.id} onChange={() => setSpreadId(s.id)} className="sr-only" />
-                <SpreadDiagram spread={s} />
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium">{s.name_vi}</span>
-                  <span className="block text-xs text-fg-muted">{s.description_vi}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      </Panel>
-
-      <Panel className="p-4">
-        <fieldset>
-          <legend className="mb-2 text-sm font-medium">
-            Thầy bói ({readers.length}/{MAX_READERS}) <span className="font-normal text-fg-subtle">· Trưởng thầy luôn tham gia tổng hợp</span>
-          </legend>
-          <div className="flex flex-wrap gap-2">
-            {candidates.map((r) => {
-              const on = readers.includes(r.id);
-              return (
-                <button
-                  key={r.id}
-                  type="button"
-                  aria-pressed={on}
-                  disabled={!on && readers.length >= MAX_READERS}
-                  onClick={() => toggle(r.id)}
-                  title={r.description}
-                  className={cx(
-                    "flex items-center gap-2 rounded-full py-1 pr-3 pl-1 text-sm ring-1 transition-colors disabled:opacity-40",
-                    on ? "bg-accent-subtle ring-accent" : "ring-line-strong hover:bg-surface-2",
-                  )}
-                >
-                  <PixelPortrait meta={resolve(r.id)} size={26} />
-                  {r.name}
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
-      </Panel>
-
-      <div className="flex justify-center gap-2">
-        <Button
-          icon={<Sun className="size-4" />}
-          disabled={busy}
-          onClick={() => void daily()}
-          title="Một lá, một thầy bói — mỗi ngày một lần"
-        >
-          Lá của ngày
-        </Button>
-        <Button
-          variant="primary"
-          icon={<Shuffle className="size-4" />}
-          loading={busy}
-          disabled={!canStart}
-          onClick={() => void start(q, spreadId, readers, animate)}
-        >
-          Tráo bài
-        </Button>
+  const count = [...q].length;
+  const activeReaders = readers ?? config?.tarot.default_readers ?? [];
+  const selected = choice ?? spreads.find(s => s.id === config?.tarot.default_spread) ?? spreads.find(s => s.id === 'three');
+  const ready = !!config && config.providers.length > 0 && hasUsableKeys(config, activeReaders);
+  const canStart = !!config && !!selected && count >= 3 && count <= 500 && !!activeReaders.length && !busy;
+  const estimate = config && selected ? estimateReading(config, selected.positions.length, activeReaders, config.tarot.chief_reader_id) : null;
+  const candidates = useMemo(() => config?.roles.filter(r => r.id !== config.tarot.chief_reader_id) ?? [], [config]);
+  useEffect(() => {
+    if (tab !== 'reading' || demo) return;
+    let ended = false;
+    void readingIpc.list(50).then(list => {
+      if (!ended) setResume(list.find(item => item.status === 'drawing' || item.status === 'drawn')?.id);
+    }, () => {});
+    return () => { ended = true; };
+  }, [tab, demo]);
+  const begin = () => {
+    if (!selected || !canStart) return;
+    paperSound(true);
+    void start(q, selected.id, activeReaders, animate);
+  };
+  return <div className="tc-home">
+    <section className={`tc-intro tc-velvet ${warm ? '' : 'tc-moon'}`}>
+      <div className="tc-grain" style={velvet} />
+      <div className="relative flex items-center justify-between"><span className="tc-kicker">Nocturne</span><TableOptions /></div>
+      <button type="button" className="tc-emblem" disabled={!deck || !onDemo || busy} onClick={onDemo} aria-label="Thử bàn bài" onPointerMove={e => {
+        if (!animate) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        e.currentTarget.style.setProperty('--yaw', `${(e.clientX - r.left) / r.width * 20 - 10}deg`);
+        e.currentTarget.style.setProperty('--pitch', `${10 - (e.clientY - r.top) / r.height * 20}deg`);
+      }} onPointerLeave={e => e.currentTarget.removeAttribute('style')}>
+        {[-1, 1, 0].map(i => <img src={backImage} draggable={false} key={i} alt="" style={{ transform: `translate(-50%,-50%) rotateX(var(--pitch,0deg)) rotateY(var(--yaw,0deg)) translate(${i * 50}%,${i ? 7 : -4}%) rotate(${i * 17}deg)` }} />)}
+      </button>
+      <div className="relative space-y-3 text-center">
+        <button className="tc-action" disabled={busy || !deck || !onDemo} onClick={onDemo}>Thử bàn bài <ArrowRight /></button>
+        <p className="text-xs text-[#d1d9ca]">Không cần API key · Không lưu bản thử</p>
       </div>
-    </div>
-  );
+    </section>
+    <section className="tc-ask">
+      <div className="tc-row"><span className="tc-kicker">Lượt đọc mới</span>{resume && <Button size="sm" onClick={() => void open(resume)} disabled={busy} icon={<RotateCcw className="size-3.5" />}>Tiếp tục lượt dở</Button>}</div>
+      <h1>Bạn muốn nhìn rõ điều gì?</h1>
+      <div className="tc-notepaper">
+        <textarea id="question" rows={3} value={question} aria-label="Câu hỏi" aria-describedby="question-hint" placeholder="Viết điều bạn đang băn khoăn…" onChange={e => setQuestion([...e.target.value].slice(0, 500).join(''))} onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) begin(); }} />
+        <div className="tc-row text-xs text-fg-subtle">
+          <button type="button" className="flex items-center gap-2 text-accent-fg" disabled={!!q && !samples.includes(q)} onClick={() => { setQuestion(samples[sample]!); setSample((sample + 1) % samples.length); }}><Sparkles className="size-3.5"/>Gợi ý câu hỏi</button>
+          <span id="question-hint">{count > 0 && count < 3 && 'Cần ít nhất 3 ký tự · '}{count}/500</span>
+        </div>
+      </div>
+      <div className="space-y-3">
+        <div className="tc-row"><h2 className="font-medium">Kiểu trải</h2><button className="flex items-center gap-2 text-sm text-accent-fg" onClick={() => edit(true)}><PencilRuler className="size-4"/>Trải riêng</button></div>
+        {!loading && !spreads.length && <Button size="sm" onClick={() => void load()}>Thử tải lại bộ bài</Button>}
+        <div className="tc-spreads">
+          {spreads.map(s => <button key={s.id} type="button" aria-pressed={s.id === selected?.id} title={s.description_vi} onClick={() => choose(s)}><Diagram spread={s}/>{titles[s.id] ?? s.name_vi}<small>{s.positions.length} lá</small></button>)}
+        </div>
+        {selected && <p className="text-sm leading-6 text-fg-muted">{!titles[selected.id] && <b className="text-accent-fg">{selected.name_vi} · </b>}{selected.positions.map(p => p.label_vi).join('  ·  ')}</p>}
+      </div>
+      <details className="tc-members">
+        <summary className="tc-row cursor-pointer"><span>Hội đồng <span className="text-fg-muted">· {activeReaders.length} người đọc</span></span><span className="flex items-center gap-2 text-sm text-fg-muted">{estimate?.costUsd == null ? 'Chưa có giá' : `≈ $${estimate.costUsd.toFixed(4)}`}<ChevronDown className="size-4"/></span></summary>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {candidates.map(r => {
+            const on = activeReaders.includes(r.id);
+            return <button key={r.id} title={r.description} className="flex items-center gap-2 rounded-control border border-line px-3 py-2 text-left text-sm aria-pressed:border-accent aria-pressed:text-accent-fg" aria-pressed={on} disabled={!on && activeReaders.length >= 4} onClick={() => setReaders(on ? activeReaders.filter(id => id !== r.id) : [...activeReaders, r.id])}>{on && <Check className="size-4"/>}{r.name}</button>;
+          })}
+        </div>
+        <p className="mt-2 text-xs text-fg-muted">Chọn 1–4 người. Trưởng thầy tổng hợp riêng. Ước tính {estimate?.tokens.toLocaleString('vi-VN')} token nếu mời luận giải.</p>
+      </details>
+      <div className="space-y-3">
+        <div className="flex gap-3">
+          <Button variant="primary" className="tc-begin flex-1" disabled={!canStart} loading={busy} onClick={begin}>Tráo bài <ArrowRight className="size-4"/></Button>
+          <Button className="tc-begin" disabled={busy || !config} onClick={() => void daily()} title="Một lá, một người đọc. Có thể gọi AI nếu bạn đã đồng ý."><Sun className="size-4"/>Lá của ngày</Button>
+        </div>
+        <p className="text-xs leading-5 text-fg-muted">{!ready && <>Bốc bài và xem nghĩa gốc không cần key. <button onClick={() => openSettings('providers')} className="font-medium text-accent-fg underline underline-offset-2">Thiết lập AI</button> để luận giải. </>}Chỉ mang tính giải trí.</p>
+      </div>
+    </section>
+    {editing && <SpreadEditor onClose={() => edit(false)} onSelect={s => { choose(s); edit(false); }} />}
+  </div>;
 }

@@ -138,8 +138,14 @@ export function applyEvent(s: LiveState, env: ReadingEnvelope): LiveState {
       return { ...next, phase: "support", synthesisRunning: false, readers: {}, synthesis: null };
     case "usage":
       return { ...next, usage: { tokens: p.tokens, cost_usd: p.cost_usd } };
-    case "reading_done":
-      return { ...next, phase: "done", synthesisRunning: false };
+    case "reading_done": {
+      // Rust emits this after persistence. Keep live and reopened reads equivalent for follow-ups.
+      const reading = next.reading && {
+        ...next.reading, status: 'done' as const, attempt_id: next.attemptId, synthesis: next.synthesis,
+        outputs: Object.values(next.readers).flatMap(reader => reader.result ? [reader.result] : []),
+      };
+      return { ...next, reading, phase: "done", synthesisRunning: false };
+    }
     case "cancelled":
       return { ...next, phase: "cancelled", synthesisRunning: false };
     case "error":

@@ -4,6 +4,7 @@ import { SettingsView } from "./components/settings/SettingsView";
 import { Toasts } from "./components/Toasts";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { JournalView } from "./components/tarot/JournalView";
+import { LibraryView } from "./components/tarot/LibraryView";
 import { ReadingView } from "./components/tarot/ReadingView";
 import { SupportScreen } from "./components/tarot/SupportScreen";
 import { useUi } from "./store/ui";
@@ -26,6 +27,9 @@ export default function App() {
             <ErrorBoundary label="Nhật ký">
               <JournalView active={tab === "journal"} />
             </ErrorBoundary>
+          </div>
+          <div className={tab === "library" ? "h-full" : "hidden"}>
+            <ErrorBoundary label="Thư viện"><LibraryView active={tab === "library"} /></ErrorBoundary>
           </div>
           <div className={tab === "settings" ? "h-full" : "hidden"}>
             <ErrorBoundary label="Cài đặt">

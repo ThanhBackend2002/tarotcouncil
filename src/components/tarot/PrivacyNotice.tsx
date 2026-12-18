@@ -75,6 +75,7 @@ export function PrivacyNotice() {
           Câu hỏi và các lá đã bốc sẽ được gửi tới provider:{" "}
           <b className="text-fg">{endpoints.length ? endpoints.join(", ") : "provider bạn đã cấu hình"}</b>.
         </li>
+        {reading?.spread_snapshot && <li>Với trải riêng, tên mẫu, nhãn và gợi ý của từng vị trí cũng có thể được gửi. Ghi chú riêng trong Nhật ký không được gửi.</li>}
         <li>Lịch sử lượt đọc được lưu cục bộ trên máy này và không được mã hoá.</li>
         <li>API key không bao giờ rời khỏi phần lõi của app; giao diện không đọc được key.</li>
         <li>Kết quả chỉ mang tính giải trí, không thay cho lời khuyên y tế, tài chính hay pháp lý.</li>
